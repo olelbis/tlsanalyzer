@@ -64,7 +64,7 @@ tlsanalyzer --host example.com --min-version 1.2
 tlsanalyzer --host example.com --json
 tlsanalyzer --host example.com --markdown example.com.md
 tlsanalyzer --host example.com --policy modern --sarif tls.sarif --junit tls.xml
-tlsanalyzer --host example.com --enum-groups --cbom example.com
+tlsanalyzer --host example.com --force-ciphers --enum-groups --cbom example.com
 tlsanalyzer --host example.com --policy modern
 tlsanalyzer --host example.com --policy mozilla-intermediate
 tlsanalyzer --host example.com --policy nist-sp800-52r2
