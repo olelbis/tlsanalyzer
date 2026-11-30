@@ -125,6 +125,15 @@ func runBatch(cfg cliConfig, stdout io.Writer, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "✅ JUnit report saved to %s\n", cfg.outputJUnit)
 		}
 	}
+	if cfg.outputCBOM != "" {
+		if err := output.WriteCBOMBatchReportToFile(reports, cfg.outputCBOM, time.Now()); err != nil {
+			fmt.Fprintf(stderr, "❌ Failed to write CBOM report: %v\n", err)
+			return exitCodeInputRuntimeFailure
+		}
+		if humanOutput {
+			fmt.Fprintf(stdout, "✅ CBOM report saved to %s\n", cfg.outputCBOM)
+		}
+	}
 	if cfg.outputJSON {
 		jsonReport, err := output.BuildJSONBatchReport(build.Version, time.Now(), reports, output.BatchRunMetadata{
 			TargetCount:  len(reports),

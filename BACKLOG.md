@@ -12,9 +12,9 @@ STARTTLS for XMPP, XMPP server-to-server and LDAP (`v0.40.0`), and the `nist-sp8
 
 ## Next - Differentiation Candidates
 
-### CBOM export (CycloneDX cryptography inventory)
+### CBOM export (CycloneDX cryptography inventory) - done (`--cbom`)
 
-Export what a scan found as a CycloneDX Cryptography Bill of Materials (`--output cbom`), so the result feeds crypto-inventory and post-quantum migration tooling.
+Export what a scan found as a CycloneDX Cryptography Bill of Materials (`--cbom FILE`; `--output` already names the PEM file), so the result feeds crypto-inventory and post-quantum migration tooling.
 
 Acceptance criteria:
 

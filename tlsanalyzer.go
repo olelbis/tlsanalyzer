@@ -1,3 +1,26 @@
+// Command tlsanalyzer scans a TLS endpoint and reports what it observes: the
+// protocol versions it accepts, its cipher suites, key exchange groups,
+// Diffie-Hellman parameters and certificate chain, with the evidence level of
+// each finding.
+//
+// The scan can be checked against a policy (--policy), including presets that
+// follow Mozilla Server Side TLS, NIST SP 800-52r2, ANSSI and BSI TR-02102-2,
+// compared with an earlier report (--baseline) and written as JSON, Markdown,
+// SARIF, JUnit XML or a CycloneDX cryptographic bill of materials (--cbom).
+// STARTTLS is supported for smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server
+// and ldap. Exit codes are 0 for success, 1 for an input or runtime failure,
+// 2 for a flag error and 3 for a policy failure.
+//
+// Usage:
+//
+//	tlsanalyzer --host example.com
+//	tlsanalyzer --host example.com --policy nist-sp800-52r2 --json
+//	tlsanalyzer --targets-file targets.json --cbom fleet.cdx.json
+//
+// The command is documented in the README and in the user manual at
+// https://olelbis.github.io/tlsanalyzer/. The packages that can be imported are
+// tlsprobe (ClientHello-only cipher, group and Diffie-Hellman probes), policy,
+// scan, output, analyzer, baseline and starttls.
 package main
 
 import (
@@ -43,6 +66,7 @@ type cliConfig struct {
 	outputMarkdown  string
 	outputSARIF     string
 	outputJUnit     string
+	outputCBOM      string
 	forceCiphers    bool
 	skipVerify      bool
 	outputJSON      bool
@@ -274,6 +298,17 @@ func run(args []string, stdout io.Writer, stderr io.Writer) int {
 		}
 	}
 
+	if cfg.outputCBOM != "" {
+		report := output.TargetReport{Host: h, Port: port, ServerName: serverName, ScannerVersion: build.Version, Results: results, Policy: reportPolicy, StartTLS: string(inputs.startTLS)}
+		if err := output.WriteCBOMBatchReportToFile([]output.TargetReport{report}, cfg.outputCBOM, time.Now()); err != nil {
+			fmt.Fprintf(stderr, "❌ Failed to write CBOM report: %v\n", err)
+			return exitCodeInputRuntimeFailure
+		}
+		if humanOutput {
+			fmt.Fprintf(stdout, "✅ CBOM report saved to %s\n", cfg.outputCBOM)
+		}
+	}
+
 	if cfg.outputJSON {
 		report := output.NewJSONReport(h, port, serverName, build.Version, time.Now(), results, reportPolicy)
 		report.StartTLS = string(inputs.startTLS)
@@ -374,6 +409,7 @@ func newFlagSet(cfg *cliConfig, stderr io.Writer) *flag.FlagSet {
 	fs.StringVar(&cfg.outputMarkdown, "markdown", "", "Write scan result to markdown file")
 	fs.StringVar(&cfg.outputSARIF, "sarif", "", "Write policy findings to a SARIF file")
 	fs.StringVar(&cfg.outputJUnit, "junit", "", "Write scan and policy results to a JUnit XML file")
+	fs.StringVar(&cfg.outputCBOM, "cbom", "", "Write a CycloneDX 1.6 cryptographic bill of materials (CBOM) to a .cdx.json file")
 	fs.BoolVar(&cfg.forceCiphers, "force-ciphers", false, "Force all cipher suites during version scan")
 	fs.BoolVar(&cfg.skipVerify, "skip-verify", false, "Skip certificate validation and report TLS handshake support only")
 	fs.BoolVar(&cfg.outputJSON, "json", false, "Write scan result as JSON to stdout")
