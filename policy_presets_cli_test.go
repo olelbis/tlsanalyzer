@@ -68,3 +68,53 @@ func TestRunMozillaModernScansLegacyVersionsAndJudgesTheCertificate(t *testing.T
 		}
 	}
 }
+
+func TestRunRegulatoryPresetsScanLegacyVersionsAndReportTheirName(t *testing.T) {
+	for _, name := range []string{"nist-sp800-52r2", "anssi-tls"} {
+		t.Run(name, func(t *testing.T) {
+			host, port := newGroupTLSServer(t, tls.X25519)
+			var stdout, stderr bytes.Buffer
+			code := run([]string{"--host", host, "--port", port, "--policy", name, "--skip-verify", "--json", "--no-clear"}, &stdout, &stderr)
+			if code != exitCodePolicyFailure {
+				t.Fatalf("run() exit code = %d, want %d\nstdout:\n%s\nstderr:\n%s", code, exitCodePolicyFailure, stdout.String(), stderr.String())
+			}
+			var report struct {
+				Results []struct {
+					Version string `json:"version"`
+				} `json:"results"`
+				Policy struct {
+					Name     string `json:"name"`
+					Passed   bool   `json:"passed"`
+					Failures []struct {
+						Check string `json:"check"`
+					} `json:"failures"`
+				} `json:"policy"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
+			}
+			if len(report.Results) != 4 {
+				t.Fatalf("results = %d, want TLS 1.0 to 1.3 so that the forbidden versions are scanned", len(report.Results))
+			}
+			if report.Policy.Name != name || report.Policy.Passed {
+				t.Fatalf("policy = %+v, want a failed %s policy", report.Policy, name)
+			}
+			checks := make(map[string]bool)
+			for _, failure := range report.Policy.Failures {
+				checks[failure.Check] = true
+			}
+			// The test certificate is self-signed RSA with a long lifespan.
+			if !checks["cert-lifespan"] && !checks["cert-key"] && !checks["invalid-cert"] {
+				t.Fatalf("failures = %+v, want certificate failures", report.Policy.Failures)
+			}
+		})
+	}
+}
+
+func TestRunRejectsRegulatoryPresetConflictBeforeScan(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--host", "example.com", "--policy", "nist-sp800-52r2", "--forbid-tls", "1.3", "--json"}, &stdout, &stderr)
+	if code != exitCodeInputRuntimeFailure || !strings.Contains(stderr.String(), "policy nist-sp800-52r2 requires TLS 1.3") {
+		t.Fatalf("run() = %d, stderr = %q, want a conflict naming the preset", code, stderr.String())
+	}
+}

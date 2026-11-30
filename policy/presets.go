@@ -40,7 +40,7 @@ const (
 
 // Names returns the built-in policy names.
 func Names() []string {
-	return []string{NameModern, NameMozillaModern, NameMozillaIntermediate}
+	return []string{NameModern, NameMozillaModern, NameMozillaIntermediate, NameNISTSP80052r2, NameANSSITLS}
 }
 
 // IsKnownName reports whether name is a built-in policy.
@@ -59,8 +59,19 @@ func isMozillaPreset(name string) bool {
 
 // presetTLSVersions returns the TLS versions a preset requires and forbids.
 func presetTLSVersions(name string) (required, forbidden []uint16) {
-	if name == NameMozillaModern {
+	switch name {
+	case NameMozillaModern:
 		return []uint16{tls.VersionTLS13}, []uint16{tls.VersionTLS10, tls.VersionTLS11, tls.VersionTLS12}
+	case NameNISTSP80052r2:
+		// SP 800-52r2 3.1: agencies shall support TLS 1.3 by 1 January 2024
+		// and TLS 1.0 and 1.1 are not for government servers. TLS 1.2 is
+		// neither required nor forbidden: the document says it may be
+		// disabled on a TLS 1.3 server.
+		return []uint16{tls.VersionTLS13}, []uint16{tls.VersionTLS10, tls.VersionTLS11}
+	case NameANSSITLS:
+		// ANSSI R3 and R4: TLS 1.3 preferred, TLS 1.2 accepted, no other
+		// version.
+		return nil, []uint16{tls.VersionTLS10, tls.VersionTLS11}
 	}
 	return nil, nil
 }
@@ -127,6 +138,14 @@ func maxCertLifespanDays(name string) int {
 		return 90
 	case NameMozillaIntermediate:
 		return 366
+	case NameNISTSP80052r2:
+		// Table 3-1: "3 years or less". 1096 days is the longest three
+		// years can be (one leap day).
+		return 1096
+	case NameANSSITLS:
+		// R25: at most 3 years, and 825 days for certificates issued after
+		// 1 March 2018, which is every certificate still valid today.
+		return 825
 	}
 	return 0
 }
@@ -134,7 +153,10 @@ func maxCertLifespanDays(name string) int {
 // cipherAllowlistFailure reports the TLS 1.2 suites outside the preset list as
 // one failure per version. Suites that weak-cipher already flags are left out,
 // so a suite is never reported twice for the same reason.
-func cipherAllowlistFailure(r scan.TLSScanResult) (Failure, bool) {
+func cipherAllowlistFailure(r scan.TLSScanResult, name string) (Failure, bool) {
+	if isRegulatoryPreset(name) {
+		return regulatoryAllowlistFailure(r, name)
+	}
 	if r.VersionID != tls.VersionTLS12 {
 		return Failure{}, false
 	}
@@ -166,6 +188,9 @@ func cipherAllowlistFailure(r scan.TLSScanResult) (Failure, bool) {
 // (P-256 or larger); Intermediate accepts ECDSA (P-256 or larger) or RSA of at
 // least 2048 bits. Other key types are not in the guideline and fail.
 func certKeyFailure(r scan.TLSScanResult, name string) (Failure, bool) {
+	if isRegulatoryPreset(name) {
+		return regulatoryCertKeyFailure(r, name)
+	}
 	algorithm, bits := certificatePublicKeyMetadata(r.Certificate)
 	want := "an ECDSA key (P-256 or larger)"
 	if name == NameMozillaIntermediate {

@@ -30,7 +30,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Raw-probes legacy TLS 1.0 to 1.2 suites that Go cannot offer (RC4, DHE, anonymous, EXPORT, CAMELLIA, ARIA, CCM and more) when full cipher probing is enabled.
 - Detects TLS 1.0 to 1.2 even when the endpoint shares no cipher suite with Go, using a raw ClientHello version probe.
 - Reports negotiated key exchange group, ALPN protocol and certificate key/signature metadata.
-- Checks a scan against the Mozilla Server Side TLS guidelines 6.0 with `--policy mozilla-modern` and `--policy mozilla-intermediate`.
+- Checks a scan against the Mozilla Server Side TLS guidelines 6.0 (`--policy mozilla-modern`, `--policy mozilla-intermediate`), NIST SP 800-52r2 (`--policy nist-sp800-52r2`) and the ANSSI TLS guide 1.2 (`--policy anssi-tls`).
 - Scans SMTP, IMAP, POP3, FTP (AUTH TLS), PostgreSQL, XMPP and LDAP servers that upgrade to TLS (`--starttls smtp|imap|pop3|ftp|postgres|xmpp|xmpp-server|ldap`), probes included.
 - Enumerates the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids, with `--enum-groups`, confirms `X25519MLKEM768` with a complete handshake, reports whether the server prefers a post-quantum group over classical ones, and fails CI with `--require-pq` (none offered) or `--require-pq-preferred` (not preferred).
 - Lists the elliptic curves a TLS 1.2 server uses for ECDHE with `--enum-groups`, marks the ones under 224 bits as weak and fails CI on them with `--fail-on weak-curve`.
@@ -215,7 +215,7 @@ The scanner is suitable for controlled operational checks and CI policy gates, b
 - TLS 1.0 to 1.2 cipher probing combines full handshakes for the suites Go implements with ClientHello-only raw probes for a catalog of legacy suites Go cannot offer. PSK, SRP, Kerberos, GOST and static DH/ECDH suites are not probed.
 - Raw probe reports include ClientHello-only evidence level, selected key share group, HelloRetryRequest retry metadata and TLS alert codes when available.
 - The raw probes (TLS 1.0 to 1.3 cipher suites, TLS 1.3 key exchange groups, TLS 1.2 ECDHE curves and the Diffie-Hellman prime of DHE suites) are available as the preview `tlsprobe` package inside this module.
-- `--policy mozilla-modern` and `--policy mozilla-intermediate` check a scan against the Mozilla Server Side TLS guidelines 6.0 (protocol versions, TLS 1.2 cipher list, certificate key and lifespan). They are separate from `modern`.
+- `--policy mozilla-modern` and `--policy mozilla-intermediate` check a scan against the Mozilla Server Side TLS guidelines 6.0 (protocol versions, TLS 1.2 cipher list, certificate key and lifespan). `--policy nist-sp800-52r2` and `--policy anssi-tls` do the same for NIST SP 800-52r2 and the ANSSI TLS guide 1.2; [docs/policy-presets.md](docs/policy-presets.md) lists each requirement and what is not checked. They are separate from `modern`.
 - `--policy modern` is intentionally conservative: invalid, skipped or unavailable certificate validation fails certificate policy checks, and unclassified cipher suites fail weak-cipher checks.
 - Custom policy gates can require or forbid TLS versions and ALPN protocols, enforce minimum certificate key size and require a minimum certificate validity window.
 - Key exchange groups carry an `evidence` label (`hello-retry-request`, `handshake`, `handshake-failed`, `server-key-exchange`), and incomplete evidence fails the gates that depend on it instead of passing silently.

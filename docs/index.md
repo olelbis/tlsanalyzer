@@ -63,6 +63,10 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.40.0 --host example.com --no-clea
     <span>TLS probe package</span>
     Preview Go API for ClientHello-only cipher evidence, TLS 1.3 group and TLS 1.2 curve enumeration, Diffie-Hellman prime sizes.
   </a>
+  <a class="doc-card" href="policy-presets.html">
+    <span>Policy presets</span>
+    What the Mozilla, NIST SP 800-52r2 and ANSSI presets check, section by section, and what they leave unchecked.
+  </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>
     Human-readable Markdown report with TLS 1.3 raw-probe evidence and key exchange groups.

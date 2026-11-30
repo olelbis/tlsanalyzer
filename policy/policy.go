@@ -271,7 +271,7 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 			result.Failures = append(result.Failures, weakDHFailures(r)...)
 		}
 		if checks[CheckCipherAllowlist] {
-			if failure, ok := cipherAllowlistFailure(r); ok {
+			if failure, ok := cipherAllowlistFailure(r, config.Name); ok {
 				result.Failures = append(result.Failures, failure)
 			}
 		}
@@ -282,6 +282,11 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 		}
 		if checks[CheckCertLifespan] {
 			if failure, ok := certLifespanFailure(r, config.Name); ok {
+				result.Failures = append(result.Failures, failure)
+			}
+		}
+		if checks[CheckCertSignature] {
+			if failure, ok := certSignatureFailure(r, config.Name); ok {
 				result.Failures = append(result.Failures, failure)
 			}
 		}
@@ -381,6 +386,27 @@ func checksForConfig(config Config) map[string]bool {
 		checks[CheckExpiredCert] = true
 		checks[CheckCertKey] = true
 		checks[CheckCertLifespan] = true
+	case NameNISTSP80052r2:
+		// TLS 1.0 and 1.1 are forbidden explicitly (see expand). The cipher
+		// list is the document's, so weak-cipher would only repeat it.
+		// SP 800-52r2 3.3.1 asks for ephemeral keys of at least 112 bits of
+		// security: ECDHE curves of 224 bits or more (weak-curve) and a
+		// finite-field prime of 2048 bits or more (weak-dh).
+		checks[CheckCipherAllowlist] = true
+		checks[CheckInvalidCert] = true
+		checks[CheckExpiredCert] = true
+		checks[CheckCertKey] = true
+		checks[CheckCertLifespan] = true
+		checks[CheckCertSignature] = true
+		checks[CheckWeakCurve] = true
+		checks[CheckWeakDH] = true
+	case NameANSSITLS:
+		checks[CheckCipherAllowlist] = true
+		checks[CheckInvalidCert] = true
+		checks[CheckExpiredCert] = true
+		checks[CheckCertKey] = true
+		checks[CheckCertLifespan] = true
+		checks[CheckCertSignature] = true
 	}
 	for _, check := range config.FailOn {
 		checks[check] = true
