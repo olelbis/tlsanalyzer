@@ -59,7 +59,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | `legacy_tls_targets` | array of string | no | Targets that accept TLS 1.0 or 1.1. |
 | `no_tls13_targets` | array of string | no | Scanned targets that do not accept TLS 1.3. |
 | `post_quantum` | object | yes | `checked`: targets whose TLS 1.3 key exchange groups were enumerated (`--enum-groups`); `accepting`: those that accept a post-quantum group; `missing_targets`: those that do not. A target that was not enumerated is in none of them. |
-| `certificates` | object | yes | `invalid_targets`, `expired_targets`, `expiring_soon` (`{target, days_until_expiry}`, within 30 days, soonest first) and `earliest_expiry`, from the leaf certificate of the first supported version. |
+| `certificates` | object | yes | `invalid_targets`, `expired_targets`, `expiring_soon` (`{target, days_until_expiry}`, within 30 days, soonest first) and `earliest_expiry`, the unexpired certificate that expires first (an expired one is listed in `expired_targets`), from the leaf certificate of the first supported version. |
 
 ## Batch Target Object
 

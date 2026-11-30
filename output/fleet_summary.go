@@ -68,7 +68,8 @@ type FleetPostQuantum struct {
 }
 
 // FleetCertificates lists the targets whose leaf certificate is invalid,
-// expired or close to expiry, and the certificate that expires first.
+// expired or close to expiry, and the unexpired certificate that expires
+// first.
 type FleetCertificates struct {
 	Invalid      []string      `json:"invalid_targets,omitempty"`
 	Expired      []string      `json:"expired_targets,omitempty"`
@@ -216,7 +217,9 @@ func fleetCertificate(c *FleetCertificates, label string, supported []scan.TLSSc
 		case days <= fleetExpirySoonDays:
 			c.ExpiringSoon = append(c.ExpiringSoon, expiry)
 		}
-		if c.Earliest == nil || days < c.Earliest.Days {
+		// An expired certificate is listed as expired; the earliest expiry is
+		// the next certificate that still has to be renewed.
+		if !now.After(r.Certificate.NotAfter) && (c.Earliest == nil || days < c.Earliest.Days) {
 			earliest := expiry
 			c.Earliest = &earliest
 		}
@@ -244,10 +247,10 @@ func PrintFleetSummary(w io.Writer, summary FleetSummary) {
 		fmt.Fprintln(w, "  Post-quantum key exchange: not checked (use --enum-groups)")
 	}
 	certs := summary.Certificates
-	fmt.Fprintf(w, "  Certificates: %d invalid%s, %d expired%s, %d expiring within %d days\n",
-		len(certs.Invalid), fleetNames(certs.Invalid), len(certs.Expired), fleetNames(certs.Expired), len(certs.ExpiringSoon), fleetExpirySoonDays)
+	fmt.Fprintf(w, "  Certificates: %d invalid%s, %d expired%s, %d expiring within %d days%s\n",
+		len(certs.Invalid), fleetNames(certs.Invalid), len(certs.Expired), fleetNames(certs.Expired), len(certs.ExpiringSoon), fleetExpirySoonDays, fleetExpiries(certs.ExpiringSoon))
 	if certs.Earliest != nil {
-		fmt.Fprintf(w, "  Earliest expiry: %s in %d days\n", certs.Earliest.Target, certs.Earliest.Days)
+		fmt.Fprintf(w, "  Next certificate to expire: %s in %d days\n", certs.Earliest.Target, certs.Earliest.Days)
 	}
 }
 
@@ -262,6 +265,26 @@ func fleetNames(names []string) string {
 	}
 	text := strings.Join(shown, ", ")
 	if rest := len(names) - len(shown); rest > 0 {
+		text += fmt.Sprintf(" and %d more", rest)
+	}
+	return " (" + text + ")"
+}
+
+// fleetExpiries renders " (a in 3 days, b in 9 days and 1 more)".
+func fleetExpiries(expiries []FleetExpiry) string {
+	if len(expiries) == 0 {
+		return ""
+	}
+	shown := expiries
+	if len(shown) > fleetListLimit {
+		shown = shown[:fleetListLimit]
+	}
+	parts := make([]string, 0, len(shown))
+	for _, e := range shown {
+		parts = append(parts, fmt.Sprintf("%s in %d days", e.Target, e.Days))
+	}
+	text := strings.Join(parts, ", ")
+	if rest := len(expiries) - len(shown); rest > 0 {
 		text += fmt.Sprintf(" and %d more", rest)
 	}
 	return " (" + text + ")"

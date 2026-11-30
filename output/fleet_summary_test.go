@@ -93,6 +93,10 @@ func TestBuildFleetSummaryFlagsExpiredCertificatesAndHandlesAnEmptyFleet(t *test
 		t.Fatalf("an expired certificate is expired, not expiring soon: %+v", summary.Certificates)
 	}
 
+	if summary.Certificates.Earliest != nil {
+		t.Fatalf("an expired certificate is not the next one to expire: %+v", summary.Certificates.Earliest)
+	}
+
 	empty := BuildFleetSummary(nil, later)
 	if empty.Targets != 0 || empty.Policy != nil || len(empty.TLSVersions) != 4 {
 		t.Fatalf("empty fleet = %+v", empty)
@@ -113,7 +117,8 @@ func TestPrintFleetSummary(t *testing.T) {
 		"Without TLS 1.3: 1 (b.test:443)",
 		"Post-quantum key exchange: 1 of 2 checked (d.test:8443 sni=d.example)",
 		"Certificates: 1 invalid (b.test:443), 0 expired, 3 expiring within 30 days",
-		"Earliest expiry:",
+		"3 expiring within 30 days (a.test:443 in 10 days, b.test:443 in 10 days, d.test:8443 sni=d.example in 10 days)",
+		"Next certificate to expire: a.test:443 in 10 days",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("fleet summary does not contain %q:\n%s", want, text)
