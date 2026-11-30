@@ -38,7 +38,7 @@ Acceptance criteria:
 
 - Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value.
 - Read the ServerKeyExchange signature algorithm.
-- Fleet and drift summary over many saved scans; post-quantum readiness of certificate signatures and chain.
+- Fleet summary at the end of a batch and in the batch JSON report: done (unreleased). Still open: a drift view over several saved batch reports, and post-quantum readiness of certificate signatures and chain.
 
 Feedback intake is prepared with issue templates and documentation for endpoint compatibility reports, policy feedback, JSON automation issues and release-verification problems.
 

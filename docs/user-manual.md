@@ -319,6 +319,8 @@ Batch mode supports human summaries, aggregate JSON output, SARIF and JUnit XML:
 tlsanalyzer --targets-file targets.json --policy modern --sarif tls.sarif --junit tls.xml
 ```
 
+A batch of two or more targets ends with a Fleet Summary: how many targets were scanned or failed, how many passed the policy and which checks fail most, how many accept TLS 1.0/1.1 or lack TLS 1.3 (with their names), how many accept a post-quantum key exchange group (only for targets scanned with `--enum-groups`), and which certificates are invalid, expired or expire within 30 days. With `--json` the same figures are the `summary` object of the batch report. To see which targets got worse since an earlier run, record that run with `--json` and pass it as `--baseline`.
+
 Retries are only applied when a target produces transient `network_error` or `timeout` scan statuses. Backoff is linear, so `--retry-backoff 2` waits 2 seconds before the first retry, 4 seconds before the second retry and so on.
 
 If a target omits `port`, the global `--port` value is used. If a target omits `sni`, the global `--sni` value is used when present.

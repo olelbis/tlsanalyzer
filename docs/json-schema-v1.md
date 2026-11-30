@@ -32,6 +32,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | `go_version` | string | no | Go toolchain version the scanner binary was built with. |
 | `generated_at` | string | yes | UTC RFC3339 timestamp for report generation. |
 | `batch` | object | yes | Batch run metadata. |
+| `summary` | object | no | Fleet summary of the run. See [Batch Summary Object](#batch-summary-object). |
 | `targets` | array | yes | Per-target batch results. |
 
 ## Batch Metadata Object
@@ -42,6 +43,23 @@ Single-target scans and batch scans share the same schema version but use differ
 | `concurrency` | number | yes | Maximum concurrent target workers used by the run. |
 | `retries` | number | yes | Retry count configured for transient network failures. |
 | `retry_backoff` | string | yes | Linear retry backoff duration, for example `1s`. |
+
+## Batch Summary Object
+
+`summary` describes the run as a whole. Every figure comes from the per-target reports of the same run, and a target that could not be scanned only counts under `failed`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `targets` | number | yes | Targets in the run. |
+| `scanned` | number | yes | Targets with at least one supported TLS version. |
+| `failed` | number | yes | Targets that could not be scanned or accept no TLS version. |
+| `failed_targets` | array of string | no | Their `host:port` labels, with `sni=` when an SNI was set. |
+| `policy` | object | no | Only when a policy ran: `evaluated`, `passed`, `failed`, and `failures_by_check`, an array of `{name, targets}` counting the targets with at least one failure of that check, most common first. |
+| `tls_versions` | array | yes | `{name, targets}` for `TLS 1.0` to `TLS 1.3`: the number of targets that accept each version. |
+| `legacy_tls_targets` | array of string | no | Targets that accept TLS 1.0 or 1.1. |
+| `no_tls13_targets` | array of string | no | Scanned targets that do not accept TLS 1.3. |
+| `post_quantum` | object | yes | `checked`: targets whose TLS 1.3 key exchange groups were enumerated (`--enum-groups`); `accepting`: those that accept a post-quantum group; `missing_targets`: those that do not. A target that was not enumerated is in none of them. |
+| `certificates` | object | yes | `invalid_targets`, `expired_targets`, `expiring_soon` (`{target, days_until_expiry}`, within 30 days, soonest first) and `earliest_expiry`, from the leaf certificate of the first supported version. |
 
 ## Batch Target Object
 

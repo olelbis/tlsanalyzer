@@ -4,6 +4,10 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+### Added
+
+- A batch of two or more targets ends with a Fleet Summary, and the batch JSON report gains an optional `summary` object (`schema_version` stays `1.1`). It counts the targets scanned and failed, the policy outcome and the checks that fail most, the targets that accept TLS 1.0 or 1.1 or lack TLS 1.3, the targets that accept a post-quantum key exchange group among those scanned with `--enum-groups`, and the invalid, expired and soon-to-expire leaf certificates, with the target names. See `docs/json-schema-v1.md`.
+
 ## v0.42.0 - 2026-11-30
 
 ### Added

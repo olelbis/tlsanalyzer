@@ -38,12 +38,14 @@ type BatchRunMetadata struct {
 
 // JSONBatchReport is the aggregate JSON document emitted for batch scans.
 type JSONBatchReport struct {
-	SchemaVersion  string            `json:"schema_version"`
-	ScannerVersion string            `json:"scanner_version"`
-	GoVersion      string            `json:"go_version,omitempty"`
-	GeneratedAt    string            `json:"generated_at"`
-	Batch          BatchRunMetadata  `json:"batch"`
-	Targets        []JSONBatchTarget `json:"targets"`
+	SchemaVersion  string           `json:"schema_version"`
+	ScannerVersion string           `json:"scanner_version"`
+	GoVersion      string           `json:"go_version,omitempty"`
+	GeneratedAt    string           `json:"generated_at"`
+	Batch          BatchRunMetadata `json:"batch"`
+	// Summary describes the run as a whole.
+	Summary *FleetSummary     `json:"summary,omitempty"`
+	Targets []JSONBatchTarget `json:"targets"`
 }
 
 // JSONBatchTarget contains batch metadata and the embedded single-target JSON report.
@@ -59,12 +61,14 @@ type JSONBatchTarget struct {
 
 // BuildJSONBatchReport builds a dependency-free aggregate JSON report for batch scans.
 func BuildJSONBatchReport(scannerVersion string, generatedAt time.Time, reports []TargetReport, metadata BatchRunMetadata) ([]byte, error) {
+	summary := BuildFleetSummary(reports, generatedAt)
 	batch := JSONBatchReport{
 		SchemaVersion:  JSONSchemaVersion,
 		ScannerVersion: scannerVersion,
 		GoVersion:      runtime.Version(),
 		GeneratedAt:    generatedAt.UTC().Format(time.RFC3339),
 		Batch:          metadata,
+		Summary:        &summary,
 		Targets:        make([]JSONBatchTarget, 0, len(reports)),
 	}
 	for _, report := range reports {
