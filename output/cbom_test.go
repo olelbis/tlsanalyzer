@@ -400,6 +400,16 @@ func TestSuiteAlgorithmsParsesSuiteNames(t *testing.T) {
 			t.Errorf("%s -> %v, want %v", suite, got, want)
 		}
 	}
+	// Suites crypto/tls does not implement still get their registry bytes.
+	for suite, want := range map[string][]string{
+		"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384": {"0xC0", "0x24"},
+		"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384":   {"0xC0", "0x28"},
+		"TLS_RSA_WITH_AES_256_CBC_SHA256":         {"0x00", "0x3D"},
+	} {
+		if got := suiteIdentifiers(suite); !reflect.DeepEqual(got, want) {
+			t.Errorf("suiteIdentifiers(%s) = %v, want %v", suite, got, want)
+		}
+	}
 	if suiteIdentifiers("TLS_NOT_A_SUITE") != nil {
 		t.Fatal("an unknown suite has no identifiers")
 	}
@@ -419,5 +429,52 @@ func TestWriteCBOMReportToFileAddsSuffix(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "bom.cdx.json")); err != nil {
 		t.Fatalf("a name that ends in .json is kept: %v", err)
+	}
+}
+
+func TestBuildCBOMReportLinksEachVersionToTheCertificateItServed(t *testing.T) {
+	rsaCert := cbomTestCert(t, "rsa.test", false)
+	ecCert := cbomTestCert(t, "ec.test", true)
+	results := []scan.TLSScanResult{
+		{Version: "TLS 1.0", Supported: true, NegotiatedCipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", Certificate: rsaCert},
+		{Version: "TLS 1.2", Supported: true, NegotiatedCipherSuite: "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", Certificate: ecCert},
+		{Version: "TLS 1.3", Supported: true, NegotiatedCipherSuite: "TLS_AES_128_GCM_SHA256"},
+	}
+	data, err := BuildCBOMReport("example.test", "443", "", "v9.9.9", results, cbomTestTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := decodeCBOM(t, data)
+	validateCBOM(t, doc)
+	if got := len(componentByRefPrefix(doc, "crypto/certificate/")); got != 2 {
+		t.Fatalf("certificates = %d, want both the RSA and the ECDSA certificate", got)
+	}
+
+	subjectOf := map[string]string{}
+	for _, c := range componentByRefPrefix(doc, "crypto/certificate/") {
+		props := c["cryptoProperties"].(map[string]any)["certificateProperties"].(map[string]any)
+		subjectOf[c["bom-ref"].(string)] = props["subjectName"].(string)
+	}
+	served := map[string]string{}
+	for _, raw := range doc["dependencies"].([]any) {
+		dep := raw.(map[string]any)
+		ref := dep["ref"].(string)
+		if !strings.HasPrefix(ref, "crypto/protocol/") {
+			continue
+		}
+		served[ref] = ""
+		for _, target := range dep["dependsOn"].([]any) {
+			if subject, ok := subjectOf[target.(string)]; ok {
+				served[ref] = subject
+			}
+		}
+	}
+	want := map[string]string{
+		"crypto/protocol/tls@1.0#example.test:443": "CN=rsa.test,O=Example",
+		"crypto/protocol/tls@1.2#example.test:443": "CN=ec.test,O=Example",
+		"crypto/protocol/tls@1.3#example.test:443": "",
+	}
+	if !reflect.DeepEqual(served, want) {
+		t.Fatalf("certificates served per version = %v, want %v", served, want)
 	}
 }

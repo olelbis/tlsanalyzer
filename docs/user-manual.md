@@ -350,7 +350,7 @@ JUnit output includes one testcase per scanned TLS version. Network, timeout and
 Write a CycloneDX 1.6 cryptographic bill of materials of what the scan observed:
 
 ```bash
-tlsanalyzer --host example.com --enum-groups --cbom example.com
+tlsanalyzer --host example.com --force-ciphers --enum-groups --cbom example.com
 tlsanalyzer --targets-file targets.json --cbom fleet.cdx.json
 ```
 
