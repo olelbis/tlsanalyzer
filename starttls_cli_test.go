@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
+	"io"
 	"math/big"
 	"net"
 	"os"
@@ -162,11 +163,11 @@ func TestRunStartTLSReportsServerWithoutSTARTTLS(t *testing.T) {
 
 func TestRunRejectsUnknownStartTLSProtocol(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"--host", "example.com", "--starttls", "ftp", "--json"}, &stdout, &stderr)
+	code := run([]string{"--host", "example.com", "--starttls", "xmpp", "--json"}, &stdout, &stderr)
 	if code != exitCodeInputRuntimeFailure {
 		t.Fatalf("run() exit code = %d, want %d", code, exitCodeInputRuntimeFailure)
 	}
-	if !strings.Contains(stderr.String(), `invalid --starttls: unsupported STARTTLS protocol "ftp"`) {
+	if !strings.Contains(stderr.String(), `invalid --starttls: unsupported STARTTLS protocol "xmpp"`) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
@@ -180,6 +181,8 @@ func TestStartTLSDefaultPorts(t *testing.T) {
 		{"smtp", []string{"--host", "h", "--starttls", "smtp"}, "25"},
 		{"imap", []string{"--host", "h", "--starttls", "imap"}, "143"},
 		{"pop3", []string{"--host", "h", "--starttls", "pop3"}, "110"},
+		{"ftp", []string{"--host", "h", "--starttls", "ftp"}, "21"},
+		{"postgres", []string{"--host", "h", "--starttls", "postgres"}, "5432"},
 		{"explicit port wins", []string{"--host", "h", "--starttls", "smtp", "--port", "587"}, "587"},
 		{"explicit 443 wins", []string{"--host", "h", "--starttls", "smtp", "--port", "443"}, "443"},
 		{"no starttls keeps 443", []string{"--host", "h"}, "443"},
@@ -224,5 +227,107 @@ func TestStartTLSFromConfigFile(t *testing.T) {
 	}
 	if cfg.startTLS != "smtp" || cfg.port != "587" {
 		t.Fatalf("target submission: starttls=%q port=%q, want smtp and the configured 587", cfg.startTLS, cfg.port)
+	}
+}
+
+// newUpgradeServer serves a protocol dialogue with dialogue and then TLS 1.2
+// and 1.3. dialogue returns false when the connection must not be upgraded.
+func newUpgradeServer(t *testing.T, dialogue func(conn net.Conn, r *bufio.Reader) bool) (host, port string, sessions *atomic.Int32) {
+	t.Helper()
+	cert := testTLSCertificate(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	sessions = &atomic.Int32{}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+				if !dialogue(conn, bufio.NewReader(conn)) {
+					return
+				}
+				sessions.Add(1)
+				server := tls.Server(conn, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+				if err := server.Handshake(); err != nil {
+					return
+				}
+				_ = server.Close()
+			}(conn)
+		}
+	}()
+	host, port, err = net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatalf("split address: %v", err)
+	}
+	return host, port, sessions
+}
+
+func TestRunStartTLSFTPAndPostgres(t *testing.T) {
+	ftpDialogue := func(conn net.Conn, r *bufio.Reader) bool {
+		_, _ = conn.Write([]byte("220-Welcome\r\nbanner\r\n220 ready\r\n"))
+		if line, err := r.ReadString('\n'); err != nil || !strings.HasPrefix(line, "AUTH TLS") {
+			return false
+		}
+		_, _ = conn.Write([]byte("234 AUTH TLS successful\r\n"))
+		return true
+	}
+	postgresDialogue := func(conn net.Conn, r *bufio.Reader) bool {
+		request := make([]byte, 8)
+		if _, err := io.ReadFull(r, request); err != nil || request[7] != 0x2f {
+			return false
+		}
+		_, _ = conn.Write([]byte("S"))
+		return true
+	}
+
+	for name, dialogue := range map[string]func(net.Conn, *bufio.Reader) bool{"ftp": ftpDialogue, "postgres": postgresDialogue} {
+		t.Run(name, func(t *testing.T) {
+			host, port, sessions := newUpgradeServer(t, dialogue)
+			var stdout, stderr bytes.Buffer
+			code := run([]string{"--host", host, "--port", port, "--starttls", name, "--min-version", "1.2",
+				"--skip-verify", "--force-ciphers", "--json", "--no-clear"}, &stdout, &stderr)
+			if code != exitCodeOK {
+				t.Fatalf("run() exit code = %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+			}
+			var report struct {
+				StartTLS string `json:"starttls"`
+				Results  []struct {
+					Supported bool     `json:"supported"`
+					Ciphers   []string `json:"cipher_suites"`
+				} `json:"results"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout.String())
+			}
+			if report.StartTLS != name || len(report.Results) != 2 || !report.Results[0].Supported || len(report.Results[0].Ciphers) == 0 {
+				t.Fatalf("report = %+v, want %s scanned through the upgrade", report, name)
+			}
+			if sessions.Load() < 5 {
+				t.Fatalf("upgraded sessions = %d, want one per probe", sessions.Load())
+			}
+		})
+	}
+}
+
+func TestRunStartTLSPostgresWithoutTLSFailsClearly(t *testing.T) {
+	host, port, _ := newUpgradeServer(t, func(conn net.Conn, r *bufio.Reader) bool {
+		_, _ = io.ReadFull(r, make([]byte, 8))
+		_, _ = conn.Write([]byte("N"))
+		return false
+	})
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--host", host, "--port", port, "--starttls", "postgres", "--min-version", "1.2", "--skip-verify", "--no-clear"}, &stdout, &stderr)
+	if code != exitCodeInputRuntimeFailure {
+		t.Fatalf("run() exit code = %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "starttls postgres: the server does not accept TLS") {
+		t.Fatalf("stderr = %q, want the STARTTLS failure", stderr.String())
 	}
 }

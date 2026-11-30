@@ -30,7 +30,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Raw-probes legacy TLS 1.0 to 1.2 suites that Go cannot offer (RC4, DHE, anonymous, EXPORT, CAMELLIA, ARIA, CCM and more) when full cipher probing is enabled.
 - Detects TLS 1.0 to 1.2 even when the endpoint shares no cipher suite with Go, using a raw ClientHello version probe.
 - Reports negotiated key exchange group, ALPN protocol and certificate key/signature metadata.
-- Scans SMTP, IMAP and POP3 servers that upgrade with STARTTLS (`--starttls smtp|imap|pop3`), probes included.
+- Scans SMTP, IMAP, POP3, FTP (AUTH TLS) and PostgreSQL servers that upgrade to TLS (`--starttls smtp|imap|pop3|ftp|postgres`), probes included.
 - Enumerates the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids, with `--enum-groups`, confirms `X25519MLKEM768` with a complete handshake, reports whether the server prefers a post-quantum group over classical ones, and fails CI with `--require-pq` (none offered) or `--require-pq-preferred` (not preferred).
 - Lists the elliptic curves a TLS 1.2 server uses for ECDHE with `--enum-groups`, marks the ones under 224 bits as weak and fails CI on them with `--fail-on weak-curve`.
 - Compares a scan with a report recorded earlier and fails on security regressions with `--baseline`, or compares two saved reports without scanning with `tlsanalyzer compare`.

@@ -256,7 +256,7 @@ func TestDialContextUpgradesAndClosesOnFailure(t *testing.T) {
 }
 
 func TestParseAndDefaultPort(t *testing.T) {
-	for name, port := range map[string]string{"smtp": "25", "IMAP": "143", " pop3 ": "110"} {
+	for name, port := range map[string]string{"smtp": "25", "IMAP": "143", " pop3 ": "110", "FTP": "21", "postgres": "5432"} {
 		p, err := Parse(name)
 		if err != nil {
 			t.Fatalf("Parse(%q) = %v", name, err)
@@ -265,10 +265,114 @@ func TestParseAndDefaultPort(t *testing.T) {
 			t.Fatalf("DefaultPort(%s) = %q, want %q", p, got, port)
 		}
 	}
-	if _, err := Parse("ftp"); err == nil || !strings.Contains(err.Error(), "smtp, imap, pop3") {
-		t.Fatalf("Parse(ftp) = %v, want an error listing the protocols", err)
+	if _, err := Parse("xmpp"); err == nil || !strings.Contains(err.Error(), "smtp, imap, pop3, ftp, postgres") {
+		t.Fatalf("Parse(xmpp) = %v, want an error listing the protocols", err)
 	}
 	if _, err := Parse(""); err == nil {
 		t.Fatal("Parse(\"\") should fail: empty means no STARTTLS and is handled by the caller")
+	}
+}
+
+func TestUpgradeFTP(t *testing.T) {
+	conn := script(t, func(r *bufio.Reader, w net.Conn) {
+		send(w, "220-Welcome\r\nthis line has no code\r\n220 ready\r\n")
+		expectLine(t, r, "AUTH TLS")
+		send(w, "234 AUTH TLS successful\r\nTLSBYTES")
+	})
+	if err := Upgrade(conn, FTP, time.Second); err != nil {
+		t.Fatalf("Upgrade() = %v", err)
+	}
+	readMarker(t, conn, "TLSBYTES")
+}
+
+func TestUpgradeFTPFailures(t *testing.T) {
+	tests := []struct {
+		name   string
+		server string
+		want   string
+	}{
+		{"service not ready", "421 Service not available\r\n", "greeting was 421"},
+		{"not FTP", "SSH-2.0-OpenSSH\r\n", "not an FTP reply"},
+		{"AUTH TLS refused", "220 ok\r\n534 Policy requires TLS off\r\n", "AUTH TLS was refused with 534"},
+		{"AUTH TLS unknown", "220 ok\r\n500 AUTH not understood\r\n", "refused with 500"},
+		{"closes after greeting", "220 ok\r\n", "read AUTH TLS reply"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conn := script(t, func(r *bufio.Reader, w net.Conn) {
+				send(w, strings.SplitN(tt.server, "\r\n", 2)[0]+"\r\n")
+				if rest := strings.SplitN(tt.server, "\r\n", 2)[1]; rest != "" {
+					_, _ = r.ReadString('\n')
+					send(w, rest)
+				}
+			})
+			err := Upgrade(conn, FTP, time.Second)
+			if err == nil || !IsError(err) || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Upgrade() = %v, want a STARTTLS error containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestFTPMultilineGreetingMustEnd(t *testing.T) {
+	conn := script(t, func(r *bufio.Reader, w net.Conn) {
+		for i := 0; i < maxLines+5; i++ {
+			send(w, "220-banner\r\n")
+		}
+	})
+	if err := Upgrade(conn, FTP, time.Second); err == nil || !strings.Contains(err.Error(), "too many lines") {
+		t.Fatalf("Upgrade() = %v, want too many lines", err)
+	}
+}
+
+func TestUpgradePostgres(t *testing.T) {
+	conn := script(t, func(r *bufio.Reader, w net.Conn) {
+		request := make([]byte, 8)
+		if _, err := io.ReadFull(r, request); err != nil {
+			t.Errorf("server read: %v", err)
+			return
+		}
+		if string(request) != string(postgresSSLRequest) {
+			t.Errorf("client sent %x, want the SSLRequest %x", request, postgresSSLRequest)
+		}
+		send(w, "STLSBYTES")
+	})
+	if err := Upgrade(conn, Postgres, time.Second); err != nil {
+		t.Fatalf("Upgrade() = %v", err)
+	}
+	readMarker(t, conn, "TLSBYTES")
+}
+
+func TestPostgresSSLRequestEncoding(t *testing.T) {
+	if len(postgresSSLRequest) != 8 || postgresSSLRequest[3] != 8 {
+		t.Fatalf("SSLRequest = %x, want a length of 8", postgresSSLRequest)
+	}
+	if code := uint32(postgresSSLRequest[4])<<24 | uint32(postgresSSLRequest[5])<<16 | uint32(postgresSSLRequest[6])<<8 | uint32(postgresSSLRequest[7]); code != 80877103 {
+		t.Fatalf("request code = %d, want 80877103", code)
+	}
+}
+
+func TestUpgradePostgresFailures(t *testing.T) {
+	tests := []struct {
+		name   string
+		answer string
+		want   string
+	}{
+		{"no TLS", "N", "answered N"},
+		{"error", "E", "with an error"},
+		{"garbage", "X", `unexpected answer 'X'`},
+		{"closed", "", "read SSLRequest answer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conn := script(t, func(r *bufio.Reader, w net.Conn) {
+				_, _ = io.ReadFull(r, make([]byte, 8))
+				send(w, tt.answer)
+			})
+			err := Upgrade(conn, Postgres, time.Second)
+			if err == nil || !IsError(err) || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Upgrade() = %v, want a STARTTLS error containing %q", err, tt.want)
+			}
+		})
 	}
 }

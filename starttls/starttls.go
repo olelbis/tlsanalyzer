@@ -1,13 +1,13 @@
 // Package starttls performs the plaintext part of a STARTTLS upgrade for the
-// mail protocols tlsanalyzer can scan: SMTP, IMAP and POP3.
+// protocols tlsanalyzer can scan: SMTP, IMAP, POP3, FTP and PostgreSQL.
 //
 // Upgrade runs the protocol dialogue on an already open TCP connection and
 // returns once the server has agreed to start TLS. The next bytes on the
 // connection belong to the TLS handshake, so the caller can hand it to
 // crypto/tls or to a raw ClientHello probe unchanged.
 //
-// Nothing here is a mail client: no authentication is attempted and no mail is
-// sent. The dialogue stops at the server's agreement to start TLS.
+// Nothing here is a client: no authentication is attempted and no mail, file
+// or query is sent. The dialogue stops at the server's agreement to start TLS.
 package starttls
 
 import (
@@ -27,6 +27,10 @@ const (
 	SMTP Protocol = "smtp"
 	IMAP Protocol = "imap"
 	POP3 Protocol = "pop3"
+	// FTP is explicit FTPS: AUTH TLS on the control connection (RFC 4217).
+	FTP Protocol = "ftp"
+	// Postgres is the PostgreSQL SSLRequest handshake.
+	Postgres Protocol = "postgres"
 )
 
 // ehloName is announced in SMTP EHLO. It is syntactically a domain name and
@@ -40,7 +44,7 @@ const (
 
 // Protocols returns the supported protocols.
 func Protocols() []Protocol {
-	return []Protocol{SMTP, IMAP, POP3}
+	return []Protocol{SMTP, IMAP, POP3, FTP, Postgres}
 }
 
 // Parse converts a user supplied name to a Protocol. The empty string is not a
@@ -60,7 +64,7 @@ func Parse(name string) (Protocol, error) {
 }
 
 // DefaultPort returns the port a protocol uses for STARTTLS when none is given:
-// 25 for SMTP, 143 for IMAP and 110 for POP3. SMTP submission usually listens
+// 25 for SMTP, 143 for IMAP, 110 for POP3, 21 for FTP and 5432 for PostgreSQL. SMTP submission usually listens
 // on 587, which has to be passed explicitly.
 func DefaultPort(p Protocol) string {
 	switch p {
@@ -70,6 +74,10 @@ func DefaultPort(p Protocol) string {
 		return "143"
 	case POP3:
 		return "110"
+	case FTP:
+		return "21"
+	case Postgres:
+		return "5432"
 	}
 	return ""
 }
@@ -114,6 +122,10 @@ func Upgrade(conn net.Conn, p Protocol, timeout time.Duration) error {
 		return upgradeIMAP(conn)
 	case POP3:
 		return upgradePOP3(conn)
+	case FTP:
+		return upgradeFTP(conn)
+	case Postgres:
+		return upgradePostgres(conn)
 	}
 	return &Error{Protocol: p, Message: "unsupported protocol"}
 }
@@ -334,6 +346,90 @@ func upgradePOP3(conn net.Conn) error {
 		return fail(fmt.Sprintf("STLS was refused: %s", truncate(reply)), nil)
 	}
 	return nil
+}
+
+// ftpReply reads one FTP reply (RFC 959 section 4.2): a single line
+// "NNN text", or a multi-line reply that starts with "NNN-" and ends with a
+// line that starts with "NNN ". Unlike SMTP, the lines in between carry no
+// code and may say anything.
+func ftpReply(conn net.Conn) (int, string, error) {
+	first, err := readLine(conn)
+	if err != nil {
+		return 0, "", err
+	}
+	if len(first) < 3 || !isDigits(first[:3]) {
+		return 0, "", fmt.Errorf("not an FTP reply: %q", truncate(first))
+	}
+	code := int(first[0]-'0')*100 + int(first[1]-'0')*10 + int(first[2]-'0')
+	if len(first) == 3 || first[3] == ' ' {
+		return code, strings.TrimSpace(first[3:]), nil
+	}
+	if first[3] != '-' {
+		return 0, "", fmt.Errorf("not an FTP reply: %q", truncate(first))
+	}
+	text := strings.TrimSpace(first[4:])
+	end := first[:3] + " "
+	for i := 0; i < maxLines; i++ {
+		line, err := readLine(conn)
+		if err != nil {
+			return 0, "", err
+		}
+		if strings.HasPrefix(line, end) || line == first[:3] {
+			return code, text, nil
+		}
+	}
+	return 0, "", errors.New("reply has too many lines")
+}
+
+func upgradeFTP(conn net.Conn) error {
+	fail := func(msg string, err error) error { return &Error{Protocol: FTP, Message: msg, Err: err} }
+
+	code, text, err := ftpReply(conn)
+	if err != nil {
+		return fail("read greeting", err)
+	}
+	if code != 220 {
+		return fail(fmt.Sprintf("greeting was %d %s, want 220", code, truncate(text)), nil)
+	}
+	if err := writeLine(conn, "AUTH TLS"); err != nil {
+		return fail("send AUTH TLS", err)
+	}
+	code, text, err = ftpReply(conn)
+	if err != nil {
+		return fail("read AUTH TLS reply", err)
+	}
+	if code != 234 {
+		return fail(fmt.Sprintf("AUTH TLS was refused with %d %s", code, truncate(text)), nil)
+	}
+	return nil
+}
+
+// postgresSSLRequest is the SSLRequest message of the PostgreSQL protocol: a
+// length of 8 and the request code 80877103 (1234, 5679), big endian.
+var postgresSSLRequest = []byte{0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f}
+
+// upgradePostgres sends an SSLRequest and reads the single byte answer: 'S'
+// means the server is ready for the TLS handshake, 'N' that it has no TLS. No
+// startup message is sent, so no database or user is involved.
+func upgradePostgres(conn net.Conn) error {
+	fail := func(msg string, err error) error { return &Error{Protocol: Postgres, Message: msg, Err: err} }
+
+	if _, err := conn.Write(postgresSSLRequest); err != nil {
+		return fail("send SSLRequest", err)
+	}
+	answer := make([]byte, 1)
+	if _, err := io.ReadFull(conn, answer); err != nil {
+		return fail("read SSLRequest answer", err)
+	}
+	switch answer[0] {
+	case 'S':
+		return nil
+	case 'N':
+		return fail("the server does not accept TLS (it answered N to the SSLRequest)", nil)
+	case 'E':
+		return fail("the server answered the SSLRequest with an error", nil)
+	}
+	return fail(fmt.Sprintf("unexpected answer %q to the SSLRequest", answer[0]), nil)
 }
 
 func isDigits(s string) bool {
