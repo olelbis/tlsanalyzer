@@ -168,7 +168,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --min-cert-days int
         Minimum number of days before certificate expiry
   --starttls string
-        Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp or postgres
+        Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server or ldap
   --enum-groups
         Enumerate the key exchange the server accepts: TLS 1.3 groups (post-quantum hybrids included), TLS 1.2 ECDHE curves and the Diffie-Hellman prime size of DHE suites
   --require-pq
@@ -562,7 +562,7 @@ Configurable policy flags are evaluated together with `--policy` and `--fail-on`
 
 ### Servers with STARTTLS
 
-SMTP, IMAP, POP3, FTP and PostgreSQL servers usually start in plaintext and switch to TLS on request. `--starttls` runs that plaintext dialogue first, so the scan sees the TLS the server really offers:
+SMTP, IMAP, POP3, FTP, PostgreSQL, XMPP and LDAP servers usually start in plaintext and switch to TLS on request. `--starttls` runs that plaintext dialogue first, so the scan sees the TLS the server really offers:
 
 ```bash
 tlsanalyzer --host mail.example.com --starttls smtp
@@ -571,11 +571,13 @@ tlsanalyzer --host mail.example.com --starttls imap --policy mozilla-intermediat
 tlsanalyzer --host mail.example.com --starttls pop3 --enum-groups
 tlsanalyzer --host ftp.example.com --starttls ftp
 tlsanalyzer --host db.example.com --starttls postgres --policy mozilla-intermediate
+tlsanalyzer --host 203.0.113.10 --starttls xmpp --sni chat.example.com
+tlsanalyzer --host ldap.example.com --starttls ldap
 ```
 
-Without `--port`, the protocol's own port is used: 25 for `smtp`, 143 for `imap`, 110 for `pop3`, 21 for `ftp` and 5432 for `postgres`. Mail submission usually listens on 587, which has to be passed explicitly. Implicit-TLS ports such as 465, 993, 995 and 990 need no `--starttls`.
+Without `--port`, the protocol's own port is used: 25 for `smtp`, 143 for `imap`, 110 for `pop3`, 21 for `ftp`, 5432 for `postgres`, 5222 for `xmpp`, 5269 for `xmpp-server` and 389 for `ldap`. Mail submission usually listens on 587, which has to be passed explicitly. Implicit-TLS ports such as 465, 993, 995 and 990 need no `--starttls`.
 
-The dialogues are the plaintext part of each protocol and nothing more: SMTP `EHLO` and `STARTTLS`; IMAP `CAPABILITY` and `STARTTLS`; POP3 `STLS`; FTP `AUTH TLS`, answered with `234` (explicit FTPS, RFC 4217, on the control connection only); PostgreSQL the `SSLRequest` message, answered with `S` (a server that answers `N` has TLS switched off). No login, no startup message and no query is sent.
+The dialogues are the plaintext part of each protocol and nothing more: SMTP `EHLO` and `STARTTLS`; IMAP `CAPABILITY` and `STARTTLS`; POP3 `STLS`; FTP `AUTH TLS`, answered with `234` (explicit FTPS, RFC 4217, on the control connection only); PostgreSQL the `SSLRequest` message, answered with `S` (a server that answers `N` has TLS switched off); XMPP opens a stream and sends `<starttls/>`, answered with `<proceed/>` (RFC 6120; `xmpp-server` does the same on a `jabber:server` stream); LDAP sends the StartTLS extended operation and expects result code `success` (RFC 4511). The XMPP stream header names the XMPP domain, which is `--sni` when given and the host otherwise; use `--sni` when you scan an IP address or a host whose name differs from the domain. No login, no startup message and no query is sent.
 
 Every connection of the scan starts with the dialogue, the raw probes and the group enumeration included, so `--force-ciphers` and `--enum-groups` work as on a web server. The dialogue stops as soon as the server agrees to start TLS; no authentication is attempted and no mail is sent. SMTP announces itself as `tlsanalyzer.invalid` in `EHLO`.
 

@@ -9,12 +9,14 @@ SNI="${TLSANALYZER_VALIDATION_SNI:-example.com}"
 EXPIRED_HOST="${TLSANALYZER_VALIDATION_EXPIRED_HOST:-expired.badssl.com}"
 TIMEOUT="${TLSANALYZER_VALIDATION_TIMEOUT:-8}"
 # STARTTLS checks. Mail submission on 587 is reachable from more networks than
-# port 25. Set a host to an empty string to skip a check; FTP and PostgreSQL
-# have no default because there is no public server to rely on.
+# port 25. Set a host to an empty string to skip a check; FTP, PostgreSQL, XMPP
+# and LDAP have no default because there is no public server to rely on.
 STARTTLS_SMTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST-smtp.gmail.com}"
 STARTTLS_SMTP_PORT="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT:-587}"
 STARTTLS_FTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST-}"
 STARTTLS_POSTGRES_HOST="${TLSANALYZER_VALIDATION_STARTTLS_POSTGRES_HOST-}"
+STARTTLS_XMPP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_XMPP_HOST-}"
+STARTTLS_LDAP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST-}"
 GO_CACHE="${GOCACHE:-${TMPDIR:-/tmp}/tlsanalyzer-go-build}"
 EXPECTED_VERSION="${TLSANALYZER_EXPECTED_VERSION:-v$(cat "$REPO_ROOT/VERSION")}"
 
@@ -200,6 +202,20 @@ if [ -n "$STARTTLS_POSTGRES_HOST" ]; then
   assert_contains "$TMP_DIR/starttls-postgres.json" '"starttls": "postgres"'
 fi
 
+if [ -n "$STARTTLS_XMPP_HOST" ]; then
+  section "STARTTLS xmpp ($STARTTLS_XMPP_HOST)"
+  run_tlsanalyzer --host "$STARTTLS_XMPP_HOST" --starttls xmpp --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-xmpp.json"
+  assert_exit 0 "STARTTLS xmpp" "$TMP_DIR/starttls-xmpp.json"
+  assert_contains "$TMP_DIR/starttls-xmpp.json" '"starttls": "xmpp"'
+fi
+
+if [ -n "$STARTTLS_LDAP_HOST" ]; then
+  section "STARTTLS ldap ($STARTTLS_LDAP_HOST)"
+  run_tlsanalyzer --host "$STARTTLS_LDAP_HOST" --starttls ldap --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-ldap.json"
+  assert_exit 0 "STARTTLS ldap" "$TMP_DIR/starttls-ldap.json"
+  assert_contains "$TMP_DIR/starttls-ldap.json" '"starttls": "ldap"'
+fi
+
 section "expired certificate smoke"
 run_tlsanalyzer --host "$EXPIRED_HOST" --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/expired.json"
 assert_exit 0 "expired certificate smoke" "$TMP_DIR/expired.json"
@@ -221,3 +237,5 @@ echo "Expired-cert host: $EXPIRED_HOST"
 echo "STARTTLS smtp host: ${STARTTLS_SMTP_HOST:-skipped}"
 echo "STARTTLS ftp host: ${STARTTLS_FTP_HOST:-skipped}"
 echo "STARTTLS postgres host: ${STARTTLS_POSTGRES_HOST:-skipped}"
+echo "STARTTLS xmpp host: ${STARTTLS_XMPP_HOST:-skipped}"
+echo "STARTTLS ldap host: ${STARTTLS_LDAP_HOST:-skipped}"

@@ -4,6 +4,12 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+### Added
+
+- `--starttls xmpp`, `--starttls xmpp-server` and `--starttls ldap`, with the default ports 5222, 5269 and 389. XMPP opens a stream, checks that the features offer STARTTLS and sends `<starttls/>` (RFC 6120); the stream header names the XMPP domain, taken from `--sni` or else the host. LDAP sends the StartTLS extended operation and expects result code success (RFC 4511). Both stop at the server's agreement: no SASL, bind or search is sent.
+- `starttls` exports the `XMPP`, `XMPPServer` and `LDAP` protocols and the `WithServerName` option, which `Upgrade` and `DialContext` accept.
+- `scripts/validate-real-world.sh` runs optional XMPP and LDAP checks with `TLSANALYZER_VALIDATION_STARTTLS_XMPP_HOST` and `TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST`.
+
 ## v0.39.0 - 2026-11-30
 
 ### Added

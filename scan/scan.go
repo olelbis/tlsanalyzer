@@ -84,7 +84,7 @@ func (o Options) probeDialContext() func(ctx context.Context, network, address s
 	if o.StartTLS == "" {
 		return nil
 	}
-	return starttls.DialContext(o.StartTLS, o.Timeout, nil)
+	return starttls.DialContext(o.StartTLS, o.Timeout, nil, starttls.WithServerName(o.tlsServerName()))
 }
 
 // dialTLS opens a connection and completes a crypto/tls handshake with config,
@@ -96,7 +96,7 @@ func (o Options) dialTLS(config *tls.Config) (*tls.Conn, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), o.Timeout)
 	defer cancel()
-	raw, err := starttls.DialContext(o.StartTLS, o.Timeout, nil)(ctx, "tcp", address)
+	raw, err := starttls.DialContext(o.StartTLS, o.Timeout, nil, starttls.WithServerName(o.tlsServerName()))(ctx, "tcp", address)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func CheckStartTLS(opts Options) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
-	conn, err := starttls.DialContext(opts.StartTLS, opts.Timeout, nil)(ctx, "tcp", net.JoinHostPort(opts.Host, opts.Port))
+	conn, err := starttls.DialContext(opts.StartTLS, opts.Timeout, nil, starttls.WithServerName(opts.tlsServerName()))(ctx, "tcp", net.JoinHostPort(opts.Host, opts.Port))
 	if err != nil {
 		return err
 	}

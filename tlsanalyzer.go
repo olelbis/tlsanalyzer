@@ -364,7 +364,7 @@ func newFlagSet(cfg *cliConfig, stderr io.Writer) *flag.FlagSet {
 	fs.StringVar(&cfg.targetsFile, "targets-file", "", "JSON file with targets to scan in batch mode")
 	fs.StringVar(&cfg.host, "host", "", "Hostname or server IP")
 	fs.StringVar(&cfg.port, "port", "443", "TLS server port; with --starttls the default is the protocol's port")
-	fs.StringVar(&cfg.startTLS, "starttls", "", "Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp or postgres")
+	fs.StringVar(&cfg.startTLS, "starttls", "", "Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server or ldap")
 	fs.StringVar(&cfg.sni, "sni", "", "TLS Server Name Indication and certificate validation name")
 	fs.BoolVar(&cfg.certChain, "cert", false, "Print certificate chain")
 	fs.BoolVar(&cfg.checkCertExpiry, "checkcert", false, "Check if the certificate is about to expire")
