@@ -76,6 +76,10 @@ func run(args []string, stdout io.Writer, stderr io.Writer) int {
 		stderr = io.Discard
 	}
 
+	if len(args) > 0 && args[0] == "compare" {
+		return runCompare(args[1:], stdout, stderr)
+	}
+
 	cfg, err := parseCLIArgs(args, stderr)
 	if err != nil {
 		var inputErr cliInputError

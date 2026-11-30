@@ -94,7 +94,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.37.0 --host example.com --no-clea
 | Legacy raw probes | TLS 1.0 to 1.2 version and cipher suite detection for suites Go cannot offer (RC4, DHE, anonymous, EXPORT and more). |
 | Mail servers | SMTP, IMAP and POP3 with `--starttls`, including raw probes and group enumeration. |
 | Key exchange groups | TLS 1.3 groups the server accepts, post-quantum hybrids marked, with `--enum-groups` (TLS 1.3 groups and TLS 1.2 ECDHE curves, weak curves flagged by `--fail-on weak-curve`), hybrid handshake confirmation, server group preference and the `--require-pq` and `--require-pq-preferred` gates. |
-| Regression checks | `--baseline` compares a scan with an earlier JSON report and fails only on security regressions. |
+| Regression checks | `--baseline` compares a scan with an earlier JSON report and fails only on security regressions; `tlsanalyzer compare` does the same for two saved reports without scanning. |
 | Certificates | Trust status, issuer, subject, SANs, expiry, public key and signature details. |
 | CI policy | Exit codes, the `modern` and Mozilla Server Side TLS presets, SARIF output and JUnit XML output. |
 

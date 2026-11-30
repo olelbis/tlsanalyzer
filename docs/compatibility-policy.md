@@ -13,7 +13,7 @@ releases unless a changelog entry explicitly calls out a breaking change.
 
 | Surface | Compatibility promise |
 | --- | --- |
-| CLI exit codes | `0`, `1`, `2` and `3` keep their documented meanings. |
+| CLI exit codes | `0`, `1`, `2` and `3` keep their documented meanings, for `tlsanalyzer compare` too. |
 | JSON schema v1 | Existing documented fields, types and enum meanings are preserved. |
 | Policy checks | Built-in check names, including `baseline`, `require-pq` and `require-pq-preferred`, and policy failure exit behavior are preserved. |
 | Report separation | TLS protocol support remains separate from certificate validation status. |
