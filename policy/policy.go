@@ -198,7 +198,7 @@ func ScanRangeNotes(config Config, requested uint16) []string {
 // RequiresGroupProbe reports whether config can only be evaluated on a scan
 // that enumerated the TLS 1.3 key exchange groups.
 func RequiresGroupProbe(config Config) bool {
-	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve] || checksForConfig(config)[CheckWeakDH]
+	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve] || checksForConfig(config)[CheckWeakDH] || checksForConfig(config)[CheckGroupAllowlist]
 }
 
 func RequiresCipherProbe(config Config) bool {
@@ -268,12 +268,24 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 			result.Failures = append(result.Failures, weakCurveFailures(r)...)
 		}
 		if checks[CheckWeakDH] && r.VersionID >= tls.VersionTLS10 && r.VersionID <= tls.VersionTLS12 {
-			result.Failures = append(result.Failures, weakDHFailures(r)...)
+			result.Failures = append(result.Failures, weakDHFailures(r, dhMinBits(config.Name))...)
 		}
 		if checks[CheckCipherAllowlist] {
-			if failure, ok := cipherAllowlistFailure(r, config.Name); ok {
+			if failure, ok := cipherAllowlistFailure(r, config.Name, now.Year()); ok {
 				result.Failures = append(result.Failures, failure)
 			}
+		}
+		if checks[CheckGroupAllowlist] {
+			if failure, ok := groupAllowlistFailure(r, now.Year()); ok {
+				result.Failures = append(result.Failures, failure)
+			}
+		}
+		if config.Name == NameBSITR021022 && r.VersionID == tls.VersionTLS12 && now.Year() > bsiTLS12LastYear {
+			result.Failures = append(result.Failures, Failure{
+				Check:   CheckForbiddenTLS,
+				Version: r.Version,
+				Message: fmt.Sprintf("%s is supported; %s recommends TLS 1.2 only until the end of %d", r.Version, config.Name, bsiTLS12LastYear),
+			})
 		}
 		if checks[CheckCertKey] {
 			if failure, ok := certKeyFailure(r, config.Name); ok {
@@ -286,7 +298,7 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 			}
 		}
 		if checks[CheckCertSignature] {
-			if failure, ok := certSignatureFailure(r, config.Name); ok {
+			if failure, ok := certSignatureFailure(r, config.Name, now.Year()); ok {
 				result.Failures = append(result.Failures, failure)
 			}
 		}
@@ -400,6 +412,17 @@ func checksForConfig(config Config) map[string]bool {
 		checks[CheckCertSignature] = true
 		checks[CheckWeakCurve] = true
 		checks[CheckWeakDH] = true
+	case NameBSITR021022:
+		// TLS 1.0 and 1.1 are forbidden explicitly (see expand). The lists
+		// are the document's, with their periods of use, so weak-cipher
+		// would only repeat them. Table 14: DH keys of at least 3000 bits.
+		checks[CheckCipherAllowlist] = true
+		checks[CheckGroupAllowlist] = true
+		checks[CheckInvalidCert] = true
+		checks[CheckExpiredCert] = true
+		checks[CheckCertKey] = true
+		checks[CheckCertSignature] = true
+		checks[CheckWeakDH] = true
 	case NameANSSITLS:
 		checks[CheckCipherAllowlist] = true
 		checks[CheckInvalidCert] = true
@@ -490,15 +513,15 @@ func weakCurveFailures(r scan.TLSScanResult) []Failure {
 // weak-curve it fails when the probe could not tell: a gate that passes
 // without having looked protects nobody. A server that offers no DHE suite
 // has nothing to judge and passes.
-func weakDHFailures(r scan.TLSScanResult) []Failure {
+func weakDHFailures(r scan.TLSScanResult, minBits int) []Failure {
 	if !r.Supported {
 		return nil
 	}
-	if r.DHParameters != nil && r.DHParameters.Weak {
+	if r.DHParameters != nil && (r.DHParameters.Weak || r.DHParameters.Bits < minBits) {
 		return []Failure{{
 			Check:   CheckWeakDH,
 			Version: r.Version,
-			Message: fmt.Sprintf("%s uses a %d-bit Diffie-Hellman prime for %s; at least %d bits are required", r.Version, r.DHParameters.Bits, r.DHParameters.CipherSuite, scan.WeakDHBits),
+			Message: fmt.Sprintf("%s uses a %d-bit Diffie-Hellman prime for %s; at least %d bits are required", r.Version, r.DHParameters.Bits, r.DHParameters.CipherSuite, minBits),
 		}}
 	}
 	if r.DHParameters == nil && r.DHParametersIncomplete {
@@ -760,4 +783,13 @@ func indeterminateVersionNote(r scan.TLSScanResult, config Config, checks map[st
 		return "", false
 	}
 	return fmt.Sprintf("%s could not be determined (%s); gates that require it to be absent were not verified for this version", r.Version, r.Status), true
+}
+
+// dhMinBits is the smallest Diffie-Hellman prime a policy accepts: the
+// 2048 bits of weak-dh, or the 3000 bits of TR-02102-2 Table 14.
+func dhMinBits(name string) int {
+	if name == NameBSITR021022 {
+		return bsiMinDHBits
+	}
+	return scan.WeakDHBits
 }

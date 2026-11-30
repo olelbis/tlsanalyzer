@@ -65,7 +65,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.40.0 --host example.com --no-clea
   </a>
   <a class="doc-card" href="policy-presets.html">
     <span>Policy presets</span>
-    What the Mozilla, NIST SP 800-52r2 and ANSSI presets check, section by section, and what they leave unchecked.
+    What the Mozilla, NIST SP 800-52r2, ANSSI and BSI presets check, section by section, and what they leave unchecked.
   </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>

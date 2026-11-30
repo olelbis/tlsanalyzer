@@ -152,7 +152,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --version
         Print version information and exit
   --policy string
-        Policy to evaluate: modern, mozilla-modern, mozilla-intermediate, nist-sp800-52r2 or anssi-tls
+        Policy to evaluate: modern, mozilla-modern, mozilla-intermediate, nist-sp800-52r2, anssi-tls or bsi-tr-02102-2
   --fail-on string
         Comma-separated checks that fail the run: legacy-tls, weak-cipher, weak-curve, weak-dh, invalid-cert, expired-cert
   --require-tls string
@@ -528,16 +528,17 @@ They are separate from `modern`, which keeps its meaning as tlsanalyzer's own TL
 
 Only what a client-side scan can observe is checked. The server's cipher preference order, HSTS, OCSP stapling and the key exchange groups are not. Add `--require-pq` to also require a post-quantum group; the presets do not, so their result does not change when a server adds or drops one. The size of the Diffie-Hellman prime is not part of the presets either; add `--fail-on weak-dh` to require at least 2048 bits. An explicit gate that contradicts a preset, such as `--policy mozilla-modern --require-tls 1.2`, is an input error (exit 1).
 
-#### NIST and ANSSI presets
+#### NIST, ANSSI and BSI presets
 
-`nist-sp800-52r2` follows NIST SP 800-52 Revision 2 (August 2019) and `anssi-tls` follows the ANSSI guide *Recommandations de sécurité relatives à TLS*, version 1.2 (March 2020):
+`nist-sp800-52r2` follows NIST SP 800-52 Revision 2 (August 2019), `anssi-tls` follows the ANSSI guide *Recommandations de sécurité relatives à TLS*, version 1.2 (March 2020), and `bsi-tr-02102-2` follows BSI TR-02102-2, version 2026-01:
 
 ```bash
 tlsanalyzer --host example.com --policy nist-sp800-52r2
 tlsanalyzer --host example.com --policy anssi-tls
+tlsanalyzer --host example.com --policy bsi-tr-02102-2
 ```
 
-They check the TLS versions, the cipher suites of the document, the certificate key, signature and lifespan, and for NIST the size of ephemeral keys. They scan down to TLS 1.0 and enable cipher probing like `mozilla-intermediate`. [Policy Presets and the Documents They Follow](policy-presets.md) lists every requirement, the section it comes from, how the preset reads it, and what is not checked.
+The BSI recommendations have periods of use, so its result depends on the year of the scan. They check the TLS versions, the cipher suites of the document, the certificate key, signature and lifespan, and for NIST the size of ephemeral keys. They scan down to TLS 1.0 and enable cipher probing like `mozilla-intermediate`. [Policy Presets and the Documents They Follow](policy-presets.md) lists every requirement, the section it comes from, how the preset reads it, and what is not checked.
 
 Use targeted checks without a named policy:
 
