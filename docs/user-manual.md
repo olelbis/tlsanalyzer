@@ -58,7 +58,7 @@ Container provenance is attached to the GHCR image by the release workflow.
 
 ## Go Package Usage
 
-The CLI is backed by the reusable `analyzer` package:
+The CLI is backed by the reusable `analyzer` package. The [README](https://github.com/olelbis/tlsanalyzer#use-as-a-go-package) has the worked examples; this section covers the contract around them.
 
 ```go
 opts := analyzer.DefaultOptions("example.com")
@@ -68,19 +68,11 @@ opts.PolicyConfig = policy.Config{Name: policy.NameModern}
 result, err := analyzer.Run(opts, analyzer.Hooks{})
 ```
 
-Use `analyzer.DefaultOptions` for CLI-like defaults, then override host, SNI, timeout, minimum TLS version and policy settings as needed. Operational target failures are represented in `result.Results` with scan statuses such as `network_error`, `timeout` and `handshake_error`; `Run` returns an error only for caller hook failures, wrapped as `*analyzer.HookError`.
+Use `analyzer.DefaultOptions` for CLI-like defaults, then override host, port, SNI, timeout, minimum TLS version and policy settings as needed. The options that correspond to the newer flags are `EnumGroups` (`--enum-groups`), `StartTLS` (`--starttls`, with the port set by the caller) and `Baseline` (`--baseline`, a `*baseline.Report` taken from `baseline.Load(...).Lookup(host, port, sni)`); the gates are fields of `policy.Config`, such as `FailOn`, `RequirePostQuantum` and `RequirePostQuantumPreferred`.
 
-The preview `tlsprobe` package exposes the raw TLS 1.3 cipher probe:
+Operational target failures are represented in `result.Results` with scan statuses such as `network_error`, `timeout` and `handshake_error`. `Run` returns an error for caller hook failures, wrapped as `*analyzer.HookError`, and when the run cannot start, for example a `*starttls.Error` for a server that does not offer STARTTLS. `result.Policy` holds the evaluated gates, baseline regressions included.
 
-```go
-results, err := tlsprobe.ProbeTLS13CipherSuites(context.Background(), tlsprobe.Options{
-	Address:    net.JoinHostPort("example.com", "443"),
-	ServerName: "example.com",
-	Timeout:    5 * time.Second,
-}, tlsprobe.SupportedTLS13CipherSuites())
-```
-
-`tlsprobe` sends ClientHello-only probes and classifies the first useful server response. It does not complete full TLS handshakes. The package also exposes selected key share group, HelloRetryRequest retry and TLS alert-code metadata when available. See [TLS probe Go package](tlsprobe-package.md) for status values and current limits.
+The preview `tlsprobe` package exposes the raw probes: cipher suites on TLS 1.3 and on TLS 1.0 to 1.2, the TLS 1.3 key exchange groups and the TLS 1.2 ECDHE curves a server accepts. It sends ClientHello-only probes and classifies the first useful server response, so it does not complete full TLS handshakes. Results carry the selected key share group, HelloRetryRequest and TLS alert-code metadata when available. See [TLS probe Go package](tlsprobe-package.md) for the entry points, status values and current limits.
 
 ## Basic Usage
 
@@ -148,7 +140,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --checkcert
         Print days until certificate expiration
   --force-ciphers
-        Force cipher suites during TLS 1.0, 1.1 and 1.2 scans
+        Probe cipher suites on every scanned TLS version (raw enumeration plus full handshakes on TLS 1.0 to 1.2, raw probes on TLS 1.3)
   --skip-verify
         Skip certificate validation and report TLS handshake support only
   --json
@@ -192,6 +184,15 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --junit string
         Write scan and policy results to a JUnit XML file
 ```
+
+Subcommand:
+
+```text
+tlsanalyzer compare [--json] BASELINE.json CURRENT.json
+        Compare two reports written with --json, without scanning
+```
+
+`compare` has its own flag (`--json`) and does not accept the scan flags. See [Comparing two reports without scanning](#comparing-two-reports-without-scanning).
 
 ## Common Workflows
 
@@ -271,6 +272,17 @@ tlsanalyzer --config tlsanalyzer.json --target production --host override.exampl
 
 Unknown JSON fields are rejected so configuration typos fail early.
 
+The top level accepts the scan flags under their snake_case names: `host`, `port`, `sni`, `starttls`, `timeout`, `min_version`, `force_ciphers`, `skip_verify`, `enum_groups`, `baseline`, `cert`, `checkcert`, `output`, `markdown`, `sarif`, `junit`, `json`, `no_clear`, `compact`, `targets_file`, `concurrency`, `retries`, `retry_backoff`, `target` and `profile`, plus the policy keys below. A named entry in `targets` takes `host`, `port`, `sni` and `starttls`. A named entry in `profiles`, and the top level, take the policy keys:
+
+| Key | Flag |
+| --- | --- |
+| `policy` | `--policy` |
+| `fail_on` | `--fail-on` |
+| `require_tls`, `forbid_tls` | `--require-tls`, `--forbid-tls` |
+| `require_alpn`, `forbid_alpn` | `--require-alpn`, `--forbid-alpn` |
+| `min_cert_key_bits`, `min_cert_days` | `--min-cert-key-bits`, `--min-cert-days` |
+| `require_pq`, `require_pq_preferred` | `--require-pq`, `--require-pq-preferred` |
+
 ### Batch scans
 
 Use `--targets-file` to scan multiple endpoints in one run. The file can be a JSON array:
@@ -341,6 +353,7 @@ Markdown reports include:
 - Generation timestamp and scanner version
 - Supported and unsupported TLS versions
 - Negotiated key exchange group and ALPN protocol when available
+- Accepted key exchange groups, TLS 1.2 ECDHE curves and the server's group preference, with `--enum-groups`
 - Cipher suites grouped by TLS version
 - Cipher classification labels
 - Unique certificate details grouped by TLS version
@@ -362,7 +375,9 @@ JSON output is intended for scripts and automation. It includes:
 - Scanner version and generation timestamp
 - Per-version support status
 - Scan status and error messages
+- STARTTLS protocol, when `--starttls` is used
 - Negotiated key exchange group and ALPN protocol when available
+- Accepted key exchange groups with their evidence, TLS 1.2 ECDHE curves (with size and weak flag) and the server's group preference, with `--enum-groups`
 - Negotiated cipher suite
 - Cipher suite discovery mode: `negotiated`, `probed`, `raw-probed` or `observed`
 - Cipher suites found by probing or observation
@@ -618,7 +633,9 @@ Curves smaller than 224 bits are marked `(weak)` in the console, and have `weak:
 
 Only what the server does for the certificate it selects is seen: a server that holds an RSA and an ECDSA certificate can use different curves for each, and the scan reports the curves of the certificate the server picks for the offered suites. The server's curve preference is not measured for TLS 1.2.
 
-`--require-pq` turns it into a gate: the run fails (exit 3, check `require-pq`) when TLS 1.3 accepts no post-quantum group, when TLS 1.3 is not supported, or when the enumeration is incomplete and no post-quantum group was found. It implies `--enum-groups`, and `require_pq` can be set in a config file or a policy profile. With a [baseline](#baseline-comparison) that lists groups, losing a post-quantum group is a regression.
+#### Requiring post-quantum key exchange
+
+`--require-pq` turns the group list into a gate: the run fails (exit 3, check `require-pq`) when TLS 1.3 accepts no post-quantum group, when TLS 1.3 is not supported, or when the enumeration is incomplete and no post-quantum group was found. It implies `--enum-groups`, and `require_pq` can be set in a config file or a policy profile. With a [baseline](#baseline-comparison) that lists groups, losing a post-quantum group is a regression.
 
 `--require-pq-preferred` is the stricter gate: the run fails (exit 3, check `require-pq-preferred`) unless the server's group preference is `post-quantum`, and also when TLS 1.3 is not supported, no post-quantum group was found or the preference is inconclusive. It implies `--enum-groups`, and `require_pq_preferred` can be set in a config file or a policy profile. A baseline that recorded a `post-quantum` preference fails when the server now prefers `classical` or follows the client, or when its hybrid handshake now fails.
 

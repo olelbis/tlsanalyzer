@@ -119,19 +119,64 @@ if err != nil {
 }
 ```
 
-Operational scan failures are returned as structured `scan.TLSScanResult` statuses such as `network_error`, `timeout` and `handshake_error`. `analyzer.Run` returns an error only when caller-provided hooks fail.
+Operational scan failures are returned as structured `scan.TLSScanResult` statuses such as `network_error`, `timeout` and `handshake_error`. `analyzer.Run` returns an error only when caller-provided hooks fail, or when the run cannot start: for example a `*starttls.Error` when the server does not offer STARTTLS.
 
-The `tlsprobe` package exposes the preview raw cipher probes used by the scanner (TLS 1.3 below; `ProbeLegacyCipherSuite` covers TLS 1.0 to 1.2):
+`analyzer.Options` carries the newer CLI features too. `EnumGroups` turns on key exchange group and ECDHE curve enumeration, `StartTLS` runs the STARTTLS dialogue first (set `Port` yourself: the library keeps the `443` default, and `starttls.DefaultPort` gives the protocol's port), and `Baseline` compares the run with a recorded report. The policy gates live in `policy.Config`:
 
 ```go
-results, err := tlsprobe.ProbeTLS13CipherSuites(context.Background(), tlsprobe.Options{
+opts := analyzer.DefaultOptions("mail.example.com")
+opts.StartTLS = starttls.SMTP
+opts.Port = "587"
+opts.EnumGroups = true
+opts.PolicyConfig = policy.Config{
+	FailOn:             []string{policy.CheckWeakCurve},
+	RequirePostQuantum: true,
+}
+
+set, err := baseline.Load("baseline.json")
+if err != nil {
+	return err
+}
+if report, ok := set.Lookup(opts.Host, opts.Port, ""); ok {
+	opts.Baseline = report
+}
+
+result, err := analyzer.Run(opts, analyzer.Hooks{})
+if err != nil {
+	return err
+}
+for _, r := range result.Results {
+	for _, group := range r.KeyExchangeGroups {
+		fmt.Println(r.Version, group.Name, group.PostQuantum, group.Evidence)
+	}
+}
+if !result.Policy.Passed {
+	for _, failure := range result.Policy.Failures {
+		fmt.Println(failure.Check, failure.Message)
+	}
+}
+```
+
+Each `scan.TLSScanResult` also has `KeyExchangeGroupPreference` (`post-quantum`, `classical`, `client-order` or `inconclusive`, empty when no post-quantum group was found) and `KeyExchangeGroupsIncomplete`. `result.Policy` holds the evaluated gates, baseline regressions included (check name `baseline`) and `Notes` for what changed without failing. The JSON and console output are produced from the same results by the `output` package.
+
+The `tlsprobe` package exposes the raw probes used by the scanner. `ProbeTLS13CipherSuites` and `ProbeLegacyCipherSuite` cover cipher suites on TLS 1.3 and on TLS 1.0 to 1.2, and `EnumerateTLS13Groups` and `EnumerateTLS12Curves` find the key exchange groups and ECDHE curves a server accepts:
+
+```go
+probe := tlsprobe.Options{
 	Address:    net.JoinHostPort("example.com", "443"),
 	ServerName: "example.com",
 	Timeout:    5 * time.Second,
-}, tlsprobe.SupportedTLS13CipherSuites())
+}
+
+results, err := tlsprobe.ProbeTLS13CipherSuites(ctx, probe, tlsprobe.SupportedTLS13CipherSuites())
+
+groups, err := tlsprobe.EnumerateTLS13Groups(ctx, probe, tlsprobe.KeyExchangeGroupIDs())
+for _, group := range groups.Supported {
+	fmt.Println(group.Name, group.PostQuantum)
+}
 ```
 
-`tlsprobe` is ClientHello-only evidence and does not complete full TLS handshakes. See the [TLS probe package documentation](docs/tlsprobe-package.md) for status semantics and current limits.
+`tlsprobe` is ClientHello-only evidence and never completes a full TLS handshake; the scanner adds the complete handshake that confirms `X25519MLKEM768` itself, in the `scan` package. The exported API is preview-level and may change in a minor release until `v1.0`. See the [TLS probe package documentation](docs/tlsprobe-package.md) for status semantics and current limits.
 
 ## Build From Source
 
@@ -162,7 +207,7 @@ The scanner is suitable for controlled operational checks and CI policy gates, b
 - TLS 1.3 cipher suites are raw-probed with minimal ClientHello handshakes when cipher probing is enabled, with per-cipher report evidence and observed-handshake fallback for inconclusive raw probes.
 - TLS 1.0 to 1.2 cipher probing combines full handshakes for the suites Go implements with ClientHello-only raw probes for a catalog of legacy suites Go cannot offer. PSK, SRP, Kerberos, GOST and static DH/ECDH suites are not probed.
 - Raw probe reports include ClientHello-only evidence level, selected key share group, HelloRetryRequest retry metadata and TLS alert codes when available.
-- The raw TLS 1.3 probe is available as the preview `tlsprobe` package inside this module.
+- The raw probes (TLS 1.0 to 1.3 cipher suites, TLS 1.3 key exchange groups and TLS 1.2 ECDHE curves) are available as the preview `tlsprobe` package inside this module.
 - `--policy mozilla-modern` and `--policy mozilla-intermediate` check a scan against the Mozilla Server Side TLS guidelines 6.0 (protocol versions, TLS 1.2 cipher list, certificate key and lifespan). They are separate from `modern`.
 - `--policy modern` is intentionally conservative: invalid, skipped or unavailable certificate validation fails certificate policy checks, and unclassified cipher suites fail weak-cipher checks.
 - Custom policy gates can require or forbid TLS versions and ALPN protocols, enforce minimum certificate key size and require a minimum certificate validity window.
@@ -180,7 +225,7 @@ git push origin vX.Y.Z
 
 Release checklist:
 
-1. Update `VERSION`, `build/build.go` and `CHANGELOG.md` (the `Unreleased` entries move under the new `## vX.Y.Z` heading).
+1. Update `VERSION`, `build/build.go` and `CHANGELOG.md` (the `Unreleased` entries move under the new `## vX.Y.Z` heading), and the version in the documentation examples: the container image tag in this README and in `docs/user-manual.md` and `docs/index.md`, the `go get` line in `docs/tlsprobe-package.md`, the `v0.X.x` status line in this README, `docs/index.md` and `docs/feedback.md`, and `scanner_version` in `docs/output-examples.md` and `docs/example-report.md` (`grep -rn 'v0\.[0-9]*\.[0-9]' README.md docs` lists them).
 2. Run `go test ./...`, `go test -race ./...` and `go vet ./...`.
 3. Open a release pull request, wait for CI and merge it.
 4. Pull `main` and check that `cat VERSION` prints the new version. The tag must point at this commit: a tag created earlier builds the old version and finds no changelog section.

@@ -1,4 +1,4 @@
-.TH TLSANALYZER 1 "2026-07-13" "tlsanalyzer" "User Commands"
+.TH TLSANALYZER 1 "2026-11-30" "tlsanalyzer" "User Commands"
 .SH NAME
 tlsanalyzer \- analyze TLS protocol, cipher, certificate and policy posture
 .SH SYNOPSIS
@@ -15,6 +15,12 @@ through TLS 1.3, reports negotiated and probed cipher evidence, validates
 certificates separately from protocol support, and can emit Markdown or JSON
 reports for operational checks and CI workflows. It can also write SARIF and
 JUnit XML reports for downstream security and CI tools.
+.PP
+Beyond version and cipher support, it enumerates the TLS 1.3 key exchange groups
+(post-quantum hybrids included) and the TLS 1.2 ECDHE curves a server accepts,
+scans SMTP, IMAP, POP3, FTP and PostgreSQL servers that upgrade to TLS with
+STARTTLS, checks a scan against the Mozilla Server Side TLS presets, and
+compares a scan with a report recorded earlier to catch regressions.
 .SH OPTIONS
 .TP
 .BR --config " " \fIfile\fR
@@ -31,7 +37,8 @@ Hostname or server IP to scan. This option is required unless provided by the
 JSON config file.
 .TP
 .BR --port " " \fIport\fR
-TCP port to scan. Defaults to 443.
+TCP port to scan. Defaults to 443, or to the protocol's own port with
+.BR --starttls .
 .TP
 .BR --sni " " \fIname\fR
 TLS Server Name Indication and certificate validation name.
@@ -61,8 +68,10 @@ Explicit \fB--forbid-tls\fR, \fB--require-tls\fR and \fB--fail-on legacy-tls\fR
 gates that refer to older versions lower the scan range for that run.
 .TP
 .BR --force-ciphers
-Probe individual cipher suites where possible. TLS 1.3 cipher suites are
-raw-probed with minimal ClientHello handshakes.
+Probe individual cipher suites where possible. TLS 1.0 to 1.2 suites are
+enumerated with raw ClientHello probes and confirmed with full handshakes where
+Go implements them; TLS 1.3 cipher suites are raw-probed with minimal
+ClientHello handshakes.
 .TP
 .BR --skip-verify
 Skip certificate validation while still reporting TLS handshake support.
@@ -199,6 +208,20 @@ Run a batch scan:
 .TP
 Run a custom TLS 1.3 policy gate:
 .B tlsanalyzer --host example.com --require-tls 1.3 --forbid-tls 1.0,1.1 --min-cert-days 30
+.TP
+Scan a mail server that upgrades to TLS:
+.B tlsanalyzer --host mail.example.com --starttls smtp --port 587
+.TP
+List key exchange groups and require a post-quantum hybrid:
+.B tlsanalyzer --host example.com --enum-groups --require-pq
+.TP
+Record a baseline, then fail on regressions:
+.B tlsanalyzer --host example.com --force-ciphers --json > baseline.json
+.br
+.B tlsanalyzer --host example.com --baseline baseline.json
+.TP
+Compare two saved reports without scanning:
+.B tlsanalyzer compare baseline.json current.json
 .TP
 Run with a JSON config target and profile:
 .B tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci

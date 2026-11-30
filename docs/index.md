@@ -11,7 +11,8 @@
   <p class="doc-badges">
     <a href="https://github.com/olelbis/tlsanalyzer/releases/latest">Latest release</a>
     <a href="https://github.com/olelbis/tlsanalyzer">GitHub</a>
-    <a href="https://pkg.go.dev/github.com/olelbis/tlsanalyzer/tlsprobe">Go package docs</a>
+    <a href="https://pkg.go.dev/github.com/olelbis/tlsanalyzer/tlsprobe">tlsprobe docs</a>
+    <a href="https://pkg.go.dev/github.com/olelbis/tlsanalyzer/analyzer">analyzer docs</a>
   </p>
 </div>
 
@@ -48,7 +49,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clea
 <div class="doc-grid">
   <a class="doc-card" href="user-manual.html">
     <span>User manual</span>
-    Installation, CLI flags, config files, batch scans, reports and policy checks.
+    Installation, CLI flags, config files, batch scans, STARTTLS, key exchange groups, baselines, reports and policy checks.
   </a>
   <a class="doc-card" href="json-schema-v1.html">
     <span>JSON schema v1</span>
@@ -64,7 +65,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clea
   </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>
-    Human-readable Markdown report with TLS 1.3 raw-probe evidence.
+    Human-readable Markdown report with TLS 1.3 raw-probe evidence and key exchange groups.
   </a>
   <a class="doc-card" href="output-examples.html">
     <span>Output examples</span>
@@ -119,4 +120,6 @@ ClientHello probe when cipher probing is enabled. Reports label this evidence
 explicitly as ClientHello-only and do not claim full-handshake completion for
 raw TLS 1.3 probes. The same applies to the raw probes for TLS 1.0 to 1.2 and
 to key exchange group enumeration, which reads the group the server names in a
-HelloRetryRequest without completing any handshake.
+HelloRetryRequest without completing any handshake. The one exception is the
+confirmation of the `X25519MLKEM768` hybrid, which the scanner checks with a
+complete TLS 1.3 handshake and labels as such (`evidence: handshake`).

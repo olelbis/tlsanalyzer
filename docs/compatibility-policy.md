@@ -18,7 +18,9 @@ releases unless a changelog entry explicitly calls out a breaking change.
 | Policy checks | Built-in check names, including `baseline`, `require-pq` and `require-pq-preferred`, and policy failure exit behavior are preserved. |
 | Report separation | TLS protocol support remains separate from certificate validation status. |
 | Evidence labels | Raw-probed, observed and negotiated evidence, and the `clienthello-serverhello` version and cipher evidence, remain explicitly labeled. |
+| `compare` output | `tlsanalyzer compare --json` keeps its documented fields and exit codes (see [JSON schema v1](json-schema-v1.md#compare-report-object)). |
 | Baseline input | `--baseline` reads an ordinary `--json` report. A report with a different JSON schema major version is an input error (exit 1), never a silent pass. |
+| Go packages | Preview. `analyzer`, `scan`, `policy`, `output`, `baseline`, `starttls` and `tlsprobe` are importable, but their exported API may change in a minor release until the `v1.0` audit; changes are listed in the changelog. |
 | Runtime dependency model | The released CLI remains dependency-free at runtime. |
 
 Single-target input validation may report multiple input errors in one
