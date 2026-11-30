@@ -2,7 +2,7 @@
 
 This backlog is ordered by implementation priority. The goal is to keep `tlsanalyzer` small and dependency-free while improving correctness, testability and release quality.
 
-## Current Focus - v0.42.x Differentiation from Other TLS Scanners
+## Current Focus - v0.43.x Differentiation from Other TLS Scanners
 
 The feature backlog from P1 through P31.1 is complete and feature work has resumed. Done since `v0.31.x`: raw probing of TLS 1.0 to 1.2 versions and cipher suites (`v0.32.0`), baseline comparison with `--baseline` and TLS 1.3 key exchange group and post-quantum enumeration with `--enum-groups` and `--require-pq` (`v0.33.0`), the `mozilla-modern` and `mozilla-intermediate` policy presets (`v0.34.0`), and STARTTLS for SMTP, IMAP and POP3 with `--starttls` (`v0.35.0`), and handshake confirmation of `X25519MLKEM768`, server group preference and `--require-pq-preferred` (`v0.36.0`), and TLS 1.2 ECDHE curve enumeration with `--enum-groups` and `--fail-on weak-curve` (`v0.37.0`), a `starttls` field in the JSON report, the `compare` subcommand for saved reports, and STARTTLS for FTP and PostgreSQL (`v0.38.0`).
 
@@ -10,7 +10,7 @@ The size of the Diffie-Hellman prime of DHE suites, with `--enum-groups` and `--
 
 STARTTLS for XMPP, XMPP server-to-server and LDAP (`v0.40.0`), and the `nist-sp800-52r2`, `anssi-tls` and `bsi-tr-02102-2` policy presets (`v0.41.0`).
 
-A CycloneDX 1.6 cryptographic bill of materials with `--cbom` (`v0.42.0`).
+A CycloneDX 1.6 cryptographic bill of materials with `--cbom` (`v0.42.0`), and a fleet summary at the end of a batch and in the batch JSON report (`v0.43.0`).
 
 ## Next - Differentiation Candidates
 
@@ -38,7 +38,7 @@ Acceptance criteria:
 
 - Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value.
 - Read the ServerKeyExchange signature algorithm.
-- Fleet summary at the end of a batch and in the batch JSON report: done (unreleased). Still open: a drift view over several saved batch reports, and post-quantum readiness of certificate signatures and chain.
+- Fleet summary at the end of a batch and in the batch JSON report: done (`v0.43.0`). Still open: a drift view over several saved batch reports, and post-quantum readiness of certificate signatures and chain.
 
 Feedback intake is prepared with issue templates and documentation for endpoint compatibility reports, policy feedback, JSON automation issues and release-verification problems.
 
