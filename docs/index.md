@@ -41,7 +41,7 @@ tlsanalyzer compare baseline.json current.json
 Container image:
 
 ```bash
-docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.40.0 --host example.com --no-clear
+docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.41.0 --host example.com --no-clear
 ```
 
 ## Documentation Map
