@@ -1,8 +1,9 @@
 # TLS Probe Go Package
 
 `github.com/olelbis/tlsanalyzer/tlsprobe` exposes the raw probes used by
-`tlsanalyzer`: cipher suite probes for TLS 1.3 and for TLS 1.0 to 1.2, and the
-enumeration of the key exchange groups a TLS 1.3 server accepts.
+`tlsanalyzer`: cipher suite probes for TLS 1.3 and for TLS 1.0 to 1.2, the
+enumeration of the key exchange groups a TLS 1.3 server accepts and the
+enumeration of the ECDHE curves a TLS 1.2 server uses.
 
 The package is intentionally small and preview-level. It sends minimal
 ClientHello messages and classifies the first useful server response. The
@@ -12,6 +13,11 @@ with k entries costs about k+1 connections. Group enumeration sends an empty
 `key_share`, which makes the server name its preferred group in a
 HelloRetryRequest, so no key material is generated. It is not a TLS
 implementation and it does not complete full TLS handshakes.
+
+The scanner goes one step further than this package: it confirms that a server
+that selected the `X25519MLKEM768` hybrid can really complete a handshake with
+it, using `crypto/tls`. That confirmation lives in the `scan` package, not in
+`tlsprobe`, and the scanner labels it `handshake` evidence in its reports.
 
 ## Install
 
@@ -35,9 +41,9 @@ import (
 
 func main() {
 	results, err := tlsprobe.ProbeTLS13CipherSuites(context.Background(), tlsprobe.Options{
-		Address:    net.JoinHostPort("example.com", "443"),
-		ServerName: "example.com",
-		Timeout:    5 * time.Second,
+		Address:        net.JoinHostPort("example.com", "443"),
+		ServerName:     "example.com",
+		Timeout:        5 * time.Second,
 		ALPN:           []string{"h2", "http/1.1"},
 		KeyShareGroups: tlsprobe.SupportedKeyShareGroups(),
 	}, tlsprobe.SupportedTLS13CipherSuites())
@@ -83,6 +89,7 @@ Public entry points:
 - `EnumerateTLS13Groups`
 - `SelectTLS13Group`
 - `ECDHECurve`
+- `WeakECDHECurveBits`
 - `ECDHECurves`
 - `ECDHECurveIDs`
 - `LookupECDHECurve`
@@ -232,7 +239,7 @@ are seen.
 ## Current Limits
 
 - TLS 1.0 to 1.3; no SSLv2 or SSLv3.
-- The TLS 1.0 to 1.2 probe does not read ServerKeyExchange, so it reports neither the selected curve nor the DHE parameter size.
+- The TLS 1.0 to 1.2 cipher probes stop at ServerHello. Only `EnumerateTLS12Curves` reads the ServerKeyExchange, and it reads the curve, not the DHE parameter size.
 - ClientHello-only evidence; no full TLS handshake completion.
 - Supported key share groups are configurable. Defaults are X25519, P-256, P-384 and P-521.
 - Fragmented handshake records are reassembled for ServerHello parsing, but this is still a focused probe rather than a complete TLS parser.

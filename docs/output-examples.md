@@ -41,9 +41,25 @@ order the server selected them, with post-quantum groups marked:
 A group counts when the server names it in a HelloRetryRequest; `X25519MLKEM768`
 is also confirmed with a complete handshake (`evidence` in the JSON report). A
 further line, `Key Exchange Group Preference`, says whether the server prefers a
-post-quantum group or follows the client's order. When the enumeration could not finish, the console warns that
-the list may be missing groups and the JSON report sets
-`key_exchange_groups_incomplete`.
+post-quantum group or follows the client's order. When the enumeration could not
+finish, the console warns that the list may be missing groups and the JSON report
+sets `key_exchange_groups_incomplete`. A hybrid that the server selected but
+could not complete a handshake with is marked `[handshake failed]` and does not
+count as post-quantum support.
+
+On a TLS 1.2 result the same flag lists the elliptic curves the server uses for
+ECDHE, read from its ServerKeyExchange; curves under 224 bits are marked weak:
+
+```text
+   Accepted ECDHE Curves: X25519, P-256, P-384, sect163k1 (weak)
+```
+
+With `--starttls` the scan first upgrades every connection, and the JSON report
+records the protocol in a top-level `starttls` field:
+
+```bash
+tlsanalyzer --host mail.example.com --port 587 --starttls smtp --json
+```
 
 With `--baseline`, regressions are policy failures with the check name `baseline`
 (exit 3) and everything else is a `baseline:` note that never changes the exit
@@ -51,6 +67,25 @@ code:
 
 ```text
 baseline: TLS 1.3 is no longer supported; it was in the baseline
+```
+
+`tlsanalyzer compare baseline.json current.json` applies the same rules to two
+saved reports without scanning, and `--json` prints the result as an object with
+`passed` and one entry per target:
+
+```json
+{
+  "passed": false,
+  "targets": [
+    {
+      "host": "example.com",
+      "port": "443",
+      "passed": false,
+      "failures": [{"check": "baseline", "version": "TLS 1.3", "message": "TLS 1.3 is no longer supported; it was in the baseline"}],
+      "notes": []
+    }
+  ]
+}
 ```
 
 ## JSON
@@ -97,7 +132,7 @@ Important fields:
 | `cipher_discovery` | Evidence mode: `negotiated`, `probed`, `raw-probed` or `observed`. |
 | `cipher_suites` | Cipher suites found under the evidence mode. |
 | `cipher_probe_results[].evidence` | Raw ClientHello evidence level. |
-| `key_exchange_groups` | TLS 1.3 groups the server accepts (`name`, `id`, `post_quantum`), only with `--enum-groups`. |
+| `key_exchange_groups` | Groups the server accepts on TLS 1.3, or ECDHE curves on TLS 1.2 (`name`, `id`, `post_quantum`, `evidence`, and `bits` and `weak` for curves), only with `--enum-groups`. |
 | `key_exchange_group_preference` | `post-quantum`, `classical`, `client-order` or `inconclusive`; omitted when no post-quantum group was found. |
 | `key_exchange_groups_incomplete` | `true` when the group list may be missing groups. |
 | `certificate_validation_status` | Certificate trust status, separate from protocol support. |
@@ -115,6 +150,7 @@ The report contains:
 
 - a summary with protocol, certificate and cipher findings;
 - a TLS version table;
+- the accepted key exchange groups and ECDHE curves, with `--enum-groups`;
 - cipher evidence grouped by TLS version;
 - policy failures when policy mode is enabled;
 - certificate details grouped by identical certificate.

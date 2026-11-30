@@ -13,7 +13,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | `host` | string | yes | TCP host or IP address scanned. |
 | `port` | string | yes | TCP port scanned. |
 | `server_name` | string | no | TLS SNI and certificate validation name when `--sni` is used. |
-| `starttls` | string | no | `smtp`, `imap` or `pop3` when the scan upgraded every connection with `--starttls`. Omitted for a plain TLS port, and in reports written before v0.38.0. |
+| `starttls` | string | no | `smtp`, `imap`, `pop3`, `ftp` or `postgres` when the scan upgraded every connection with `--starttls`. Omitted for a plain TLS port, and in reports written before v0.38.0. |
 | `schema_version` | string | yes | JSON schema version. Current value is `1.1`. |
 | `go_version` | string | no | Go toolchain version the scanner binary was built with, for example `go1.27.3`. Certificate verdicts depend on that toolchain's `crypto/x509`. |
 | `scanner_version` | string | yes | Scanner version embedded at build time. |
@@ -68,7 +68,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | `duration_millis` | number | yes | Scan duration for the TLS version. |
 | `handshake_attempts` | number | yes | Handshake attempts used for this result. |
 | `key_exchange_group` | string | no | Negotiated key exchange group, for example `X25519`; omitted when unavailable or when legacy RSA key exchange does not expose a group. |
-| `key_exchange_groups` | array | no | TLS 1.3 key exchange groups the endpoint accepts, in the order it selected them. Only present with `--enum-groups` (or `--require-pq`, or a baseline that lists groups) on a supported TLS 1.3 result. Also present on a supported TLS 1.2 result, where it lists the ECDHE curves the server uses. Each item is `{"name", "id", "post_quantum", "evidence"}`, plus `bits` and `weak` for TLS 1.2 curves: `id` is the IANA named group number and `post_quantum` is `true` for groups that include ML-KEM or Kyber. A group is listed when the server selected it in a HelloRetryRequest. `evidence` is `hello-retry-request`, `handshake` (`X25519MLKEM768` confirmed by a complete handshake offering only that group) `handshake-failed` (selected, but the handshake failed) or, for a TLS 1.2 curve, `server-key-exchange` (announced in the ServerKeyExchange). `bits` is the curve size and `weak` is `true` for curves under 224 bits. |
+| `key_exchange_groups` | array | no | TLS 1.3 key exchange groups the endpoint accepts, in the order it selected them. Only present with `--enum-groups` (or `--require-pq`, or a baseline that lists groups) on a supported TLS 1.3 result. Also present on a supported TLS 1.2 result, where it lists the ECDHE curves the server uses. Each item is `{"name", "id", "post_quantum", "evidence"}`, plus `bits` and `weak` for TLS 1.2 curves: `id` is the IANA named group number and `post_quantum` is `true` for groups that include ML-KEM or Kyber. A TLS 1.3 group is listed when the server selected it in a HelloRetryRequest; a group with `handshake-failed` evidence is listed but does not count as post-quantum support for `--require-pq`. `evidence` is `hello-retry-request`, `handshake` (`X25519MLKEM768` confirmed by a complete handshake offering only that group), `handshake-failed` (selected, but the handshake failed) or, for a TLS 1.2 curve, `server-key-exchange` (announced in the ServerKeyExchange). `bits` is the curve size and `weak` is `true` for curves under 224 bits. |
 | `key_exchange_group_preference` | string | no | Whether the server picks a post-quantum group whatever order the client lists the groups in: `post-quantum`, `classical`, `client-order` (follows the client) or `inconclusive`. Omitted when no post-quantum group was found. |
 | `key_exchange_groups_incomplete` | boolean | no | `true` when the enumeration could not classify every group or did not find the group the version handshake negotiated, so `key_exchange_groups` may be missing groups. Omitted when the evidence is complete. |
 | `alpn_protocol` | string | no | Negotiated ALPN application protocol, for example `h2` or `http/1.1`. |
@@ -133,6 +133,23 @@ Single-target scans and batch scans share the same schema version but use differ
 | `check` | string | yes | Policy check identifier, for example `legacy-tls`, `weak-cipher`, `invalid-cert`, `expired-cert`, `weak-curve`, `required-tls`, `forbidden-tls`, `required-alpn`, `forbidden-alpn`, `min-cert-key-bits`, `min-cert-days`, `cert-key`, `cert-lifespan`, `cipher-allowlist` (the last three only with the Mozilla presets), `require-pq`, `require-pq-preferred` or `baseline` (a regression found by `--baseline`). |
 | `version` | string | no | TLS version associated with the failure when applicable. |
 | `message` | string | yes | Human-readable failure detail. Message wording is useful for humans, but automation should prefer `check` and `version`. |
+
+## Compare Report Object
+
+`tlsanalyzer compare --json baseline.json current.json` writes a separate object. It is not a scan report and carries no `schema_version`; the files it compares must have the schema major version `1`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `baseline` | string | yes | Path of the baseline report. |
+| `current` | string | yes | Path of the current report. |
+| `passed` | boolean | yes | `true` when no target regressed. |
+| `targets` | array | yes | One entry per target found in both files. |
+| `only_in_baseline` | array of strings | no | Targets (`host:port`) that only the baseline has; not compared. |
+| `only_in_current` | array of strings | no | Targets that only the current report has; not compared. |
+| `baseline_generated_at` | string | no | `generated_at` of the baseline report. |
+| `current_generated_at` | string | no | `generated_at` of the current report. |
+
+Each `targets` entry is `{"host", "port", "passed", "failures", "notes"}`: `failures` are policy failure objects with the check `baseline`, and `notes` are the informational `baseline:` differences.
 
 ## Compatibility
 
