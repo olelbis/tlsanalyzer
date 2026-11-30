@@ -13,7 +13,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | `host` | string | yes | TCP host or IP address scanned. |
 | `port` | string | yes | TCP port scanned. |
 | `server_name` | string | no | TLS SNI and certificate validation name when `--sni` is used. |
-| `starttls` | string | no | `smtp`, `imap`, `pop3`, `ftp` or `postgres` when the scan upgraded every connection with `--starttls`. Omitted for a plain TLS port, and in reports written before v0.38.0. |
+| `starttls` | string | no | `smtp`, `imap`, `pop3`, `ftp`, `postgres`, `xmpp`, `xmpp-server` or `ldap` when the scan upgraded every connection with `--starttls`. Omitted for a plain TLS port, and in reports written before v0.38.0. |
 | `schema_version` | string | yes | JSON schema version. Current value is `1.1`. |
 | `go_version` | string | no | Go toolchain version the scanner binary was built with, for example `go1.27.3`. Certificate verdicts depend on that toolchain's `crypto/x509`. |
 | `scanner_version` | string | yes | Scanner version embedded at build time. |

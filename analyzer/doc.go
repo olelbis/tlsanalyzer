@@ -23,7 +23,7 @@
 //     hybrids included), the TLS 1.2 ECDHE curves and the Diffie-Hellman prime
 //     size of DHE suites. The evidence is in scan.TLSScanResult.KeyExchangeGroups,
 //     KeyExchangeGroupPreference and DHParameters.
-//   - StartTLS runs the STARTTLS dialogue of smtp, imap, pop3, ftp or postgres
+//   - StartTLS runs the STARTTLS dialogue of smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server or ldap
 //     on every connection before the TLS handshake. DefaultOptions keeps port
 //     443, so callers set Port themselves; starttls.DefaultPort gives the
 //     protocol's own port.

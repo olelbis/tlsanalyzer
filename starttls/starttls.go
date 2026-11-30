@@ -1,5 +1,6 @@
 // Package starttls performs the plaintext part of a STARTTLS upgrade for the
-// protocols tlsanalyzer can scan: SMTP, IMAP, POP3, FTP and PostgreSQL.
+// protocols tlsanalyzer can scan: SMTP, IMAP, POP3, FTP, PostgreSQL, XMPP and
+// LDAP.
 //
 // Upgrade runs the protocol dialogue on an already open TCP connection and
 // returns once the server has agreed to start TLS. The next bytes on the
@@ -31,6 +32,13 @@ const (
 	FTP Protocol = "ftp"
 	// Postgres is the PostgreSQL SSLRequest handshake.
 	Postgres Protocol = "postgres"
+	// XMPP is the client-to-server STARTTLS of RFC 6120 (jabber:client).
+	XMPP Protocol = "xmpp"
+	// XMPPServer is the same upgrade on a server-to-server stream
+	// (jabber:server, port 5269).
+	XMPPServer Protocol = "xmpp-server"
+	// LDAP is the StartTLS extended operation of RFC 4511 section 4.14.
+	LDAP Protocol = "ldap"
 )
 
 // ehloName is announced in SMTP EHLO. It is syntactically a domain name and
@@ -44,7 +52,7 @@ const (
 
 // Protocols returns the supported protocols.
 func Protocols() []Protocol {
-	return []Protocol{SMTP, IMAP, POP3, FTP, Postgres}
+	return []Protocol{SMTP, IMAP, POP3, FTP, Postgres, XMPP, XMPPServer, LDAP}
 }
 
 // Parse converts a user supplied name to a Protocol. The empty string is not a
@@ -64,8 +72,9 @@ func Parse(name string) (Protocol, error) {
 }
 
 // DefaultPort returns the port a protocol uses for STARTTLS when none is given:
-// 25 for SMTP, 143 for IMAP, 110 for POP3, 21 for FTP and 5432 for PostgreSQL. SMTP submission usually listens
-// on 587, which has to be passed explicitly.
+// 25 for SMTP, 143 for IMAP, 110 for POP3, 21 for FTP, 5432 for PostgreSQL,
+// 5222 for XMPP, 5269 for XMPP server-to-server and 389 for LDAP. SMTP
+// submission usually listens on 587, which has to be passed explicitly.
 func DefaultPort(p Protocol) string {
 	switch p {
 	case SMTP:
@@ -78,6 +87,12 @@ func DefaultPort(p Protocol) string {
 		return "21"
 	case Postgres:
 		return "5432"
+	case XMPP:
+		return "5222"
+	case XMPPServer:
+		return "5269"
+	case LDAP:
+		return "389"
 	}
 	return ""
 }
@@ -105,10 +120,27 @@ func IsError(err error) bool {
 	return errors.As(err, &target)
 }
 
+// Option adjusts a STARTTLS upgrade.
+type Option func(*settings)
+
+type settings struct {
+	serverName string
+}
+
+// WithServerName names the service the client wants, which the XMPP stream
+// header carries as the XMPP domain. The other protocols ignore it.
+func WithServerName(name string) Option {
+	return func(s *settings) { s.serverName = name }
+}
+
 // Upgrade runs the STARTTLS dialogue for p on conn. The whole dialogue has to
 // finish within timeout. On success the connection is positioned right after
 // the server's agreement, with no byte read past it.
-func Upgrade(conn net.Conn, p Protocol, timeout time.Duration) error {
+func Upgrade(conn net.Conn, p Protocol, timeout time.Duration, options ...Option) error {
+	var s settings
+	for _, option := range options {
+		option(&s)
+	}
 	if timeout > 0 {
 		if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
 			return &Error{Protocol: p, Message: "set deadline", Err: err}
@@ -126,13 +158,17 @@ func Upgrade(conn net.Conn, p Protocol, timeout time.Duration) error {
 		return upgradeFTP(conn)
 	case Postgres:
 		return upgradePostgres(conn)
+	case XMPP, XMPPServer:
+		return upgradeXMPP(conn, p, s.serverName)
+	case LDAP:
+		return upgradeLDAP(conn)
 	}
 	return &Error{Protocol: p, Message: "unsupported protocol"}
 }
 
 // DialContext returns a dial function that connects with base (net.Dialer when
 // nil) and upgrades every connection with STARTTLS before returning it.
-func DialContext(p Protocol, timeout time.Duration, base func(ctx context.Context, network, address string) (net.Conn, error)) func(ctx context.Context, network, address string) (net.Conn, error) {
+func DialContext(p Protocol, timeout time.Duration, base func(ctx context.Context, network, address string) (net.Conn, error), options ...Option) func(ctx context.Context, network, address string) (net.Conn, error) {
 	if base == nil {
 		dialer := net.Dialer{Timeout: timeout}
 		base = dialer.DialContext
@@ -142,7 +178,7 @@ func DialContext(p Protocol, timeout time.Duration, base func(ctx context.Contex
 		if err != nil {
 			return nil, err
 		}
-		if err := Upgrade(conn, p, timeout); err != nil {
+		if err := Upgrade(conn, p, timeout, options...); err != nil {
 			_ = conn.Close()
 			return nil, err
 		}

@@ -2,13 +2,41 @@
 
 This backlog is ordered by implementation priority. The goal is to keep `tlsanalyzer` small and dependency-free while improving correctness, testability and release quality.
 
-## Current Focus - v0.39.x Differentiation from Other TLS Scanners
+## Current Focus - v0.40.x Differentiation from Other TLS Scanners
 
 The feature backlog from P1 through P31.1 is complete and feature work has resumed. Done since `v0.31.x`: raw probing of TLS 1.0 to 1.2 versions and cipher suites (`v0.32.0`), baseline comparison with `--baseline` and TLS 1.3 key exchange group and post-quantum enumeration with `--enum-groups` and `--require-pq` (`v0.33.0`), the `mozilla-modern` and `mozilla-intermediate` policy presets (`v0.34.0`), and STARTTLS for SMTP, IMAP and POP3 with `--starttls` (`v0.35.0`), and handshake confirmation of `X25519MLKEM768`, server group preference and `--require-pq-preferred` (`v0.36.0`), and TLS 1.2 ECDHE curve enumeration with `--enum-groups` and `--fail-on weak-curve` (`v0.37.0`), a `starttls` field in the JSON report, the `compare` subcommand for saved reports, and STARTTLS for FTP and PostgreSQL (`v0.38.0`).
 
 The size of the Diffie-Hellman prime of DHE suites, with `--enum-groups` and `--fail-on weak-dh` (`v0.39.0`).
 
-Next: STARTTLS for XMPP and LDAP. Smaller ideas: recognising well-known shared primes (the Logjam primes) by value, and reading the ServerKeyExchange signature algorithm.
+STARTTLS for XMPP, XMPP server-to-server and LDAP (unreleased).
+
+## Next - Differentiation Candidates
+
+### CBOM export (CycloneDX cryptography inventory)
+
+Export what a scan found as a CycloneDX Cryptography Bill of Materials (`--output cbom`), so the result feeds crypto-inventory and post-quantum migration tooling.
+
+Acceptance criteria:
+
+- One document per scan (or per batch) with the protocol versions, cipher suites, key exchange groups, Diffie-Hellman size and certificate chain as cryptographic assets, each with the evidence level the JSON report already carries.
+- Validates against the CycloneDX schema of the version the document declares; the version is documented and tested.
+- Observed facts only: nothing is listed that the scan did not see, and incomplete evidence is marked as such.
+
+### Compliance presets beyond Mozilla
+
+Add policy presets for NIST SP 800-52r2, BSI TR-02102-2 and ANSSI recommendations.
+
+Acceptance criteria:
+
+- Each preset line mirrors a requirement of the source document, which the preset documentation cites by section and revision.
+- Requirements the scanner cannot observe are listed as not checked rather than passed.
+- Presets are tested against local servers and against the badssl and validation cases that apply.
+
+### Smaller ideas
+
+- Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value.
+- Read the ServerKeyExchange signature algorithm.
+- Fleet and drift summary over many saved scans; post-quantum readiness of certificate signatures and chain.
 
 Feedback intake is prepared with issue templates and documentation for endpoint compatibility reports, policy feedback, JSON automation issues and release-verification problems.
 

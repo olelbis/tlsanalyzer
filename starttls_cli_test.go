@@ -163,11 +163,11 @@ func TestRunStartTLSReportsServerWithoutSTARTTLS(t *testing.T) {
 
 func TestRunRejectsUnknownStartTLSProtocol(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"--host", "example.com", "--starttls", "xmpp", "--json"}, &stdout, &stderr)
+	code := run([]string{"--host", "example.com", "--starttls", "gopher", "--json"}, &stdout, &stderr)
 	if code != exitCodeInputRuntimeFailure {
 		t.Fatalf("run() exit code = %d, want %d", code, exitCodeInputRuntimeFailure)
 	}
-	if !strings.Contains(stderr.String(), `invalid --starttls: unsupported STARTTLS protocol "xmpp"`) {
+	if !strings.Contains(stderr.String(), `invalid --starttls: unsupported STARTTLS protocol "gopher"`) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
@@ -183,6 +183,9 @@ func TestStartTLSDefaultPorts(t *testing.T) {
 		{"pop3", []string{"--host", "h", "--starttls", "pop3"}, "110"},
 		{"ftp", []string{"--host", "h", "--starttls", "ftp"}, "21"},
 		{"postgres", []string{"--host", "h", "--starttls", "postgres"}, "5432"},
+		{"xmpp", []string{"--host", "h", "--starttls", "xmpp"}, "5222"},
+		{"xmpp-server", []string{"--host", "h", "--starttls", "xmpp-server"}, "5269"},
+		{"ldap", []string{"--host", "h", "--starttls", "ldap"}, "389"},
 		{"explicit port wins", []string{"--host", "h", "--starttls", "smtp", "--port", "587"}, "587"},
 		{"explicit 443 wins", []string{"--host", "h", "--starttls", "smtp", "--port", "443"}, "443"},
 		{"no starttls keeps 443", []string{"--host", "h"}, "443"},
@@ -329,5 +332,63 @@ func TestRunStartTLSPostgresWithoutTLSFailsClearly(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "starttls postgres: the server does not accept TLS") {
 		t.Fatalf("stderr = %q, want the STARTTLS failure", stderr.String())
+	}
+}
+
+func TestRunStartTLSXMPPAndLDAP(t *testing.T) {
+	xmppDialogue := func(conn net.Conn, r *bufio.Reader) bool {
+		var header strings.Builder
+		for !strings.Contains(header.String(), "version='1.0'>") {
+			b, err := r.ReadByte()
+			if err != nil {
+				return false
+			}
+			header.WriteByte(b)
+		}
+		if !strings.Contains(header.String(), "to='chat.example.test'") {
+			_, _ = conn.Write([]byte("<stream:error><host-unknown/></stream:error>"))
+			return false
+		}
+		_, _ = conn.Write([]byte("<stream:stream xmlns='jabber:client' id='1'><stream:features><starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/></stream:features>"))
+		request := make([]byte, len("<starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>"))
+		if _, err := io.ReadFull(r, request); err != nil {
+			return false
+		}
+		_, _ = conn.Write([]byte("<proceed xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>"))
+		return true
+	}
+	ldapDialogue := func(conn net.Conn, r *bufio.Reader) bool {
+		request := make([]byte, 31)
+		if _, err := io.ReadFull(r, request); err != nil || request[5] != 0x77 {
+			return false
+		}
+		_, _ = conn.Write([]byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x78, 0x07, 0x0a, 0x01, 0x00, 0x04, 0x00, 0x04, 0x00})
+		return true
+	}
+	tests := []struct {
+		protocol string
+		extra    []string
+		dialogue func(net.Conn, *bufio.Reader) bool
+	}{
+		{"xmpp", []string{"--sni", "chat.example.test"}, xmppDialogue},
+		{"xmpp-server", []string{"--sni", "chat.example.test"}, func(conn net.Conn, r *bufio.Reader) bool { return xmppDialogue(conn, r) }},
+		{"ldap", nil, ldapDialogue},
+	}
+	for _, tt := range tests {
+		t.Run(tt.protocol, func(t *testing.T) {
+			host, port, sessions := newUpgradeServer(t, tt.dialogue)
+			args := append([]string{"--host", host, "--port", port, "--starttls", tt.protocol, "--min-version", "1.2",
+				"--skip-verify", "--force-ciphers", "--json", "--no-clear"}, tt.extra...)
+			var stdout, stderr bytes.Buffer
+			if code := run(args, &stdout, &stderr); code != exitCodeOK {
+				t.Fatalf("run() exit code = %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+			}
+			if !strings.Contains(stdout.String(), `"starttls": "`+tt.protocol+`"`) {
+				t.Fatalf("report does not record the protocol:\n%s", stdout.String())
+			}
+			if sessions.Load() < 5 {
+				t.Fatalf("upgraded sessions = %d, want one per probe", sessions.Load())
+			}
+		})
 	}
 }

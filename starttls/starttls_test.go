@@ -256,7 +256,7 @@ func TestDialContextUpgradesAndClosesOnFailure(t *testing.T) {
 }
 
 func TestParseAndDefaultPort(t *testing.T) {
-	for name, port := range map[string]string{"smtp": "25", "IMAP": "143", " pop3 ": "110", "FTP": "21", "postgres": "5432"} {
+	for name, port := range map[string]string{"smtp": "25", "IMAP": "143", " pop3 ": "110", "FTP": "21", "postgres": "5432", "xmpp": "5222", "XMPP-Server": "5269", "ldap": "389"} {
 		p, err := Parse(name)
 		if err != nil {
 			t.Fatalf("Parse(%q) = %v", name, err)
@@ -265,8 +265,8 @@ func TestParseAndDefaultPort(t *testing.T) {
 			t.Fatalf("DefaultPort(%s) = %q, want %q", p, got, port)
 		}
 	}
-	if _, err := Parse("xmpp"); err == nil || !strings.Contains(err.Error(), "smtp, imap, pop3, ftp, postgres") {
-		t.Fatalf("Parse(xmpp) = %v, want an error listing the protocols", err)
+	if _, err := Parse("gopher"); err == nil || !strings.Contains(err.Error(), "smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server, ldap") {
+		t.Fatalf("Parse(gopher) = %v, want an error listing the protocols", err)
 	}
 	if _, err := Parse(""); err == nil {
 		t.Fatal("Parse(\"\") should fail: empty means no STARTTLS and is handled by the caller")

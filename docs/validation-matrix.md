@@ -39,12 +39,14 @@ creates a temporary output directory and removes it when it exits.
 
 ### Optional STARTTLS targets
 
-The script runs the SMTP check by default and skips any STARTTLS check whose host is empty. FTP and PostgreSQL have no public server to rely on, so their checks run only when you point them at one you can scan:
+The script runs the SMTP check by default and skips any STARTTLS check whose host is empty. FTP, PostgreSQL, XMPP and LDAP have no dependable public server, so their checks run only when you point them at one you can scan:
 
 ```bash
 TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST=mail.example.com TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT=25 scripts/validate-real-world.sh
 TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST=ftp.example.com scripts/validate-real-world.sh
 TLSANALYZER_VALIDATION_STARTTLS_POSTGRES_HOST=db.example.com scripts/validate-real-world.sh
+TLSANALYZER_VALIDATION_STARTTLS_XMPP_HOST=chat.example.com scripts/validate-real-world.sh
+TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST=ldap.example.com scripts/validate-real-world.sh
 TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST= scripts/validate-real-world.sh
 ```
 

@@ -15,7 +15,7 @@ type JSONReport struct {
 	Host       string `json:"host"`
 	Port       string `json:"port"`
 	ServerName string `json:"server_name,omitempty"`
-	// StartTLS is the protocol (smtp, imap, pop3, ftp or postgres) the connections were
+	// StartTLS is the protocol (smtp, imap, pop3, ftp, postgres, xmpp, xmpp-server or ldap) the connections were
 	// upgraded with before TLS started. It is omitted for a plain TLS port.
 	StartTLS       string           `json:"starttls,omitempty"`
 	SchemaVersion  string           `json:"schema_version"`

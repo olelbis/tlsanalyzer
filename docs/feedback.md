@@ -12,7 +12,7 @@ Please open an issue when you see:
 - TLS 1.3 raw-probe evidence that is inconclusive, unstable or hard to interpret.
 - Key exchange group lists (`--enum-groups`) that differ from another scanner, or `--require-pq` results that look wrong.
 - `--baseline` or `tlsanalyzer compare` failures or notes that do not match what changed on the endpoint.
-- STARTTLS dialogues (`--starttls smtp|imap|pop3|ftp|postgres`) that fail against a server that does offer TLS, or pass against one that does not.
+- STARTTLS dialogues (`--starttls smtp|imap|pop3|ftp|postgres|xmpp|xmpp-server|ldap`) that fail against a server that does offer TLS, or pass against one that does not.
 - Certificate validation, public key, signature or expiry details that look wrong.
 - Policy checks that fail or pass unexpectedly.
 - JSON, SARIF, JUnit or Markdown output that is hard to consume in automation.
