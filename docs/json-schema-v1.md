@@ -123,7 +123,7 @@ Single-target scans and batch scans share the same schema version but use differ
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | yes | Whether policy evaluation was enabled. |
-| `name` | string | no | Built-in policy name: `modern`, `mozilla-modern` or `mozilla-intermediate`. Empty custom policies omit this field. |
+| `name` | string | no | Built-in policy name: `modern`, `mozilla-modern`, `mozilla-intermediate`, `nist-sp800-52r2` or `anssi-tls`. Empty custom policies omit this field. |
 | `passed` | boolean | yes | Whether all enabled checks passed. |
 | `failures` | array | no | Policy failure details. |
 | `notes` | array of strings | no | Informational notes that never change `passed`, for example when `legacy-tls` was evaluated only on the TLS versions selected by `--min-version`. |
