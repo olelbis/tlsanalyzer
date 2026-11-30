@@ -159,6 +159,10 @@ func upgradeLDAP(conn net.Conn) error {
 	}
 	message, err := readBER(conn, berSequence)
 	if err != nil {
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			return fail("read the StartTLS answer (no answer in time; a slow server may need a longer --timeout)", err)
+		}
 		return fail("read the StartTLS answer", err)
 	}
 

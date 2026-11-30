@@ -8,7 +8,7 @@ The feature backlog from P1 through P31.1 is complete and feature work has resum
 
 The size of the Diffie-Hellman prime of DHE suites, with `--enum-groups` and `--fail-on weak-dh` (`v0.39.0`).
 
-STARTTLS for XMPP, XMPP server-to-server and LDAP (unreleased).
+STARTTLS for XMPP, XMPP server-to-server and LDAP (`v0.40.0`).
 
 ## Next - Differentiation Candidates
 
