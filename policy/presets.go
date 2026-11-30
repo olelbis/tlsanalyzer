@@ -40,7 +40,7 @@ const (
 
 // Names returns the built-in policy names.
 func Names() []string {
-	return []string{NameModern, NameMozillaModern, NameMozillaIntermediate, NameNISTSP80052r2, NameANSSITLS}
+	return []string{NameModern, NameMozillaModern, NameMozillaIntermediate, NameNISTSP80052r2, NameANSSITLS, NameBSITR021022}
 }
 
 // IsKnownName reports whether name is a built-in policy.
@@ -71,6 +71,11 @@ func presetTLSVersions(name string) (required, forbidden []uint16) {
 	case NameANSSITLS:
 		// ANSSI R3 and R4: TLS 1.3 preferred, TLS 1.2 accepted, no other
 		// version.
+		return nil, []uint16{tls.VersionTLS10, tls.VersionTLS11}
+	case NameBSITR021022:
+		// TR-02102-2 3.2, Table 2: TLS 1.3 preferred, TLS 1.2 recommended
+		// until the end of 2031 (Evaluate applies that date), TLS 1.0 and 1.1
+		// not recommended.
 		return nil, []uint16{tls.VersionTLS10, tls.VersionTLS11}
 	}
 	return nil, nil
@@ -153,9 +158,9 @@ func maxCertLifespanDays(name string) int {
 // cipherAllowlistFailure reports the TLS 1.2 suites outside the preset list as
 // one failure per version. Suites that weak-cipher already flags are left out,
 // so a suite is never reported twice for the same reason.
-func cipherAllowlistFailure(r scan.TLSScanResult, name string) (Failure, bool) {
+func cipherAllowlistFailure(r scan.TLSScanResult, name string, year int) (Failure, bool) {
 	if isRegulatoryPreset(name) {
-		return regulatoryAllowlistFailure(r, name)
+		return regulatoryAllowlistFailure(r, name, year)
 	}
 	if r.VersionID != tls.VersionTLS12 {
 		return Failure{}, false

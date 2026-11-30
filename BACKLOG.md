@@ -22,7 +22,7 @@ Acceptance criteria:
 - Validates against the CycloneDX schema of the version the document declares; the version is documented and tested.
 - Observed facts only: nothing is listed that the scan did not see, and incomplete evidence is marked as such.
 
-### Compliance presets beyond Mozilla (NIST and ANSSI done, BSI open)
+### Compliance presets beyond Mozilla - done (NIST, ANSSI and BSI)
 
 Add policy presets for NIST SP 800-52r2, BSI TR-02102-2 and ANSSI recommendations.
 

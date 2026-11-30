@@ -112,16 +112,20 @@ Evaluate a built-in policy. Currently supported:
 .BR modern ,
 .BR mozilla-modern ,
 .BR mozilla-intermediate ,
-.B nist-sp800-52r2
+.BR nist-sp800-52r2 ,
+.B anssi-tls
 and
-.BR anssi-tls .
+.BR bsi-tr-02102-2 .
 The two Mozilla presets follow the Modern and Intermediate configurations of the
 Mozilla Server Side TLS guidelines 6.0: protocol versions, the TLS 1.2 cipher
 suite list, the certificate key type and size, and the certificate lifespan.
 .B nist-sp800-52r2
 follows NIST SP 800-52 Revision 2 and
 .B anssi-tls
-the ANSSI TLS guide version 1.2: protocol versions, the cipher suite lists, and
+the ANSSI TLS guide version 1.2, and
+.B bsi-tr-02102-2
+the BSI guideline TR-02102-2 version 2026-01 (whose periods of use are compared
+with the year of the scan): protocol versions, the cipher suite lists, and
 the certificate key, signature and lifespan. See docs/policy-presets.md for the
 requirements each preset checks.
 .TP

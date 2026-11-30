@@ -9,6 +9,7 @@ Only what a client-side scan can observe is checked. A requirement that needs th
 | `mozilla-modern`, `mozilla-intermediate` | [Mozilla Server Side TLS](https://wiki.mozilla.org/Security/Server_Side_TLS) | 6.0 |
 | `nist-sp800-52r2` | NIST SP 800-52 Revision 2, *Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations* | August 2019 |
 | `anssi-tls` | ANSSI, *Recommandations de sécurité relatives à TLS* (SDE-NT-35) | version 1.2, 26 March 2020 |
+| `bsi-tr-02102-2` | BSI, TR-02102-2 *Cryptographic Mechanisms: Recommendations and Key Lengths, Part 2: Use of Transport Layer Security (TLS)* | version 2026-01, 27 January 2026 |
 
 The Mozilla presets are described in the [user manual](user-manual.md#mozilla-presets). A preset names a document revision, and a preset does not change when a newer revision appears: a newer revision becomes a new preset. NIST announced in May 2026 that it will revise SP 800-52r2; `nist-sp800-52r2` keeps following the August 2019 text.
 
@@ -47,15 +48,30 @@ Not checked: FIPS 140 validation of the module (3.3.3), OCSP and revocation (3.2
 
 Not checked: ECDHE curves and finite-field group sizes (R7, R7-; use `--fail-on weak-curve,weak-dh` for the 224-bit and 2048-bit floors, which are not the guide's exact lists), the server's cipher order (R13), extensions and renegotiation (R14, R22), TLS compression (R19), session ticket lifetime (R20), 0-RTT (R23) and the fields of the certificate (R27 to R32).
 
-## BSI TR-02102-2
+## `bsi-tr-02102-2`
 
-There is no BSI preset yet. The current edition of BSI TR-02102-2 (version 2026-01) has to be read from the document before a preset can mirror it.
+Every recommendation of TR-02102-2 has a period of use, "until the end of the year stated" (3.1.1). The preset compares that year with the year of the scan, so the result of a scan depends on its date: a suite recommended until 2026 passes in 2026 and fails from 2027. TLS 1.2 itself is recommended until the end of 2031 and fails from 2032.
+
+| Requirement | Section | Check | How it is read |
+| --- | --- | --- | --- |
+| TLS 1.0, TLS 1.1 and SSL are not recommended | 3.2, Table 2 | `forbidden-tls` | TLS 1.0 and 1.1 are forbidden. SSL is not scanned. |
+| TLS 1.3 in preference; TLS 1.2 until the end of 2031 | 3.2, Table 2 | `forbidden-tls` | TLS 1.3 is not required. TLS 1.2 fails when the scan year is after 2031. |
+| TLS 1.2 cipher suites | 3.3.1, Tables 3, 4 and 5 | `cipher-allowlist` | One failure per version lists the suites outside the tables or past their period of use: ECDHE suites until 2031, DHE suites until 2029, the static (EC)DH and RSA-PSK suites until 2026. CBC suites are on the list, but the document recommends them only together with Encrypt-then-MAC (3.3.4.5), which the scan does not check. |
+| TLS 1.3 cipher suites | 3.4.4, Table 13 | `cipher-allowlist` | `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_AES_128_CCM_SHA256`. **ChaCha20-Poly1305 is not in the table**, so a server that offers it fails. |
+| Diffie-Hellman groups | 3.3.2 Table 6, 3.4.2 Table 10 | `group-allowlist` | The TLS 1.2 curves and TLS 1.3 groups the server accepts must be in the table: secp256r1, secp384r1, secp521r1, the Brainpool curves and ffdhe3072 and ffdhe4096. **X25519 and X448 are not in the tables**, so a server that accepts them fails. Post-quantum groups are not judged: the BSI intends to recommend the hybrids once the standard is adopted (3.4.2). The preset enables the group probe by itself, and fails when the enumeration is incomplete. |
+| Diffie-Hellman keys of at least 3000 bits | 3.6.1, Table 14 | `weak-dh` | The prime of the DHE suites must have at least 3000 bits, the document's figure, not the 2048 bits of the other presets. |
+| Certificate key | 3.6.1, Table 14, 3.6.2 | `cert-key` | RSA of at least 3000 bits, ECDSA of at least 250 bits (P-256, P-384 and P-521 pass). Ed25519 is not in the document and fails. |
+| Certificate signature | 3.4.3, Table 12 | `cert-signature` | ECDSA and RSA-PSS with SHA-256, SHA-384 or SHA-512 pass. RSA with PKCS #1 v1.5 padding (`SHA256-RSA` and the like) was recommended only until the end of 2025, so it fails from 2026; version 2026-01 discontinued it. The scan sees the signature of the server certificate, not of the rest of the chain. Ed25519 is not in the table and fails. |
+| Certificate is valid and not expired | 3.5 | `invalid-cert`, `expired-cert` | The document refers to TR-02103 for the certificate profile and path validation. |
+
+Not checked: Encrypt-then-MAC, Extended Master Secret and the Heartbeat extension (3.3.4), renegotiation (3.3.4.1), `truncated_hmac` and TLS compression (3.3.4.2, 3.3.4.3), the use of the `supported_groups` and `signature_algorithms` extensions, the signature algorithms of the handshake itself (Tables 7 and 11), PSK modes and 0-RTT (3.4.1), the certificate profile and path validation of TR-02103, the requirements of TR-03116-4 for federal projects, and the preference for Brainpool curves over the NIST ones (3.6.2).
 
 ## Using a preset
 
 ```bash
 tlsanalyzer --host example.com --policy nist-sp800-52r2
 tlsanalyzer --host example.com --policy anssi-tls --baseline baseline.json
+tlsanalyzer --host example.com --policy bsi-tr-02102-2
 ```
 
-Both presets scan down to TLS 1.0 whatever `--min-version` says, because the versions they forbid have to be looked at, and both enable cipher probing. `nist-sp800-52r2` also enables the group probe. A version found only by the raw probe has no certificate, so the certificate checks fail on it. An explicit gate that contradicts a preset, such as `--policy nist-sp800-52r2 --forbid-tls 1.3`, is an input error (exit 1). `--fail-on` and `--require-pq` add to a preset.
+These presets scan down to TLS 1.0 whatever `--min-version` says, because the versions they forbid have to be looked at, and they enable cipher probing. `nist-sp800-52r2` and `bsi-tr-02102-2` also enable the group probe. A version found only by the raw probe has no certificate, so the certificate checks fail on it. An explicit gate that contradicts a preset, such as `--policy nist-sp800-52r2 --forbid-tls 1.3`, is an input error (exit 1). `--fail-on` and `--require-pq` add to a preset.

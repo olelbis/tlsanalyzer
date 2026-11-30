@@ -7,7 +7,10 @@ All notable changes to `tlsanalyzer` are documented here.
 ### Added
 
 - `--policy nist-sp800-52r2` and `--policy anssi-tls`: policy presets that follow NIST SP 800-52 Revision 2 (August 2019) and the ANSSI guide *Recommandations de sécurité relatives à TLS*, version 1.2 (March 2020). They check the TLS versions, the cipher suites of the document (`cipher-allowlist`, for TLS 1.2 and TLS 1.3), the certificate key (`cert-key`), signature (`cert-signature`) and lifespan (`cert-lifespan`); `nist-sp800-52r2` also checks ECDHE curves and Diffie-Hellman primes (`weak-curve`, `weak-dh`). Each requirement, its section or recommendation number, how the preset reads it and what is not checked are listed in `docs/policy-presets.md`.
-- The `cert-signature` check, which fails a certificate signed with SHA-1, MD5 or an unknown algorithm. It is part of the two presets.
+- The `cert-signature` check, which fails a certificate signed with SHA-1, MD5 or an unknown algorithm. It is part of the regulatory presets.
+- `--policy bsi-tr-02102-2`, which follows BSI TR-02102-2 version 2026-01. It checks the TLS versions (TLS 1.2 until the end of 2031), the TLS 1.2 and TLS 1.3 cipher suites with their periods of use, the accepted curves and groups (`group-allowlist`, from which post-quantum groups are exempt), Diffie-Hellman primes of at least 3000 bits, the certificate key (RSA of at least 3000 bits) and the certificate signature (RSA with PKCS #1 v1.5 padding ended in 2025). The periods of use are compared with the year of the scan. `docs/policy-presets.md` lists each requirement and what is not checked.
+- The `group-allowlist` check, which fails a server that accepts a classical curve or group outside the preset's list, and when the enumeration is incomplete.
+- CLI tests that scan a local server set up as the three regulatory presets ask, as far as Go allows, and check that the only failures are the untrusted certificate and, for the NIST and BSI presets, ChaCha20-Poly1305 on TLS 1.3.
 
 ## v0.40.0 - 2026-11-30
 
