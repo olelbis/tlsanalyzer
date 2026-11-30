@@ -132,7 +132,7 @@ Single-target scans and batch scans share the same schema version but use differ
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `check` | string | yes | Policy check identifier, for example `legacy-tls`, `weak-cipher`, `invalid-cert`, `expired-cert`, `weak-curve`, `weak-dh`, `required-tls`, `forbidden-tls`, `required-alpn`, `forbidden-alpn`, `min-cert-key-bits`, `min-cert-days`, `cert-key`, `cert-lifespan`, `cipher-allowlist` (the last three only with the Mozilla presets), `require-pq`, `require-pq-preferred` or `baseline` (a regression found by `--baseline`). |
+| `check` | string | yes | Policy check identifier, for example `legacy-tls`, `weak-cipher`, `invalid-cert`, `expired-cert`, `weak-curve`, `weak-dh`, `required-tls`, `forbidden-tls`, `required-alpn`, `forbidden-alpn`, `min-cert-key-bits`, `min-cert-days`, `cert-key`, `cert-lifespan`, `cert-signature`, `cipher-allowlist`, `group-allowlist` (these five only with the Mozilla, NIST, ANSSI and BSI presets; see [Policy presets](policy-presets.md) for which preset uses which), `require-pq`, `require-pq-preferred` or `baseline` (a regression found by `--baseline`). |
 | `version` | string | no | TLS version associated with the failure when applicable. |
 | `message` | string | yes | Human-readable failure detail. Message wording is useful for humans, but automation should prefer `check` and `version`. |
 

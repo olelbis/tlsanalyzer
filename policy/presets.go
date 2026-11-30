@@ -28,13 +28,14 @@ const (
 	NameMozillaIntermediate = "mozilla-intermediate"
 
 	// CheckCertKey fails when the certificate key type or size is not one the
-	// preset allows. It is only enabled by the Mozilla presets.
+	// preset allows. It is only enabled by the presets that follow a guideline
+	// (Mozilla, NIST, ANSSI and BSI).
 	CheckCertKey = "cert-key"
 	// CheckCertLifespan fails when the certificate was issued for longer than
 	// the preset allows (NotAfter minus NotBefore).
 	CheckCertLifespan = "cert-lifespan"
-	// CheckCipherAllowlist fails when TLS 1.2 accepts a cipher suite that the
-	// preset does not list.
+	// CheckCipherAllowlist fails when TLS 1.2 (or, for the NIST, ANSSI and BSI
+	// presets, TLS 1.3) accepts a cipher suite that the preset does not list.
 	CheckCipherAllowlist = "cipher-allowlist"
 )
 

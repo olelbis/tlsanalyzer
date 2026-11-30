@@ -17,9 +17,10 @@
 </div>
 
 <div class="notice">
-  <strong>Project status:</strong> preview software on the <code>v0.39.x</code>
+  <strong>Project status:</strong> preview software on the <code>v0.x</code>
   line. Feature work has resumed, focused on raw cipher probing, key exchange
-  group and post-quantum enumeration, Mozilla presets, STARTTLS services and
+  group, post-quantum and Diffie-Hellman enumeration, policy presets for
+  Mozilla, NIST, ANSSI and BSI, STARTTLS services and
   baseline comparison; the compatibility
   policy still applies and a beta/v1 decision stays open until there is more
   real-world usage. Endpoint compatibility reports and automation feedback are
@@ -31,9 +32,12 @@
 ```bash
 tlsanalyzer --host example.com
 tlsanalyzer --host example.com --policy modern
+tlsanalyzer --host example.com --policy mozilla-intermediate
+tlsanalyzer --host example.com --policy nist-sp800-52r2
 tlsanalyzer --host example.com --json
 tlsanalyzer --host example.com --markdown example.com.md
 tlsanalyzer --host mail.example.com --starttls smtp
+tlsanalyzer --host ldap.example.com --starttls ldap
 tlsanalyzer --host example.com --enum-groups
 tlsanalyzer compare baseline.json current.json
 ```
@@ -105,7 +109,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.41.0 --host example.com --no-clea
 | Key exchange groups | TLS 1.3 groups the server accepts, post-quantum hybrids marked, with `--enum-groups` (TLS 1.3 groups and TLS 1.2 ECDHE curves, weak curves flagged by `--fail-on weak-curve`, Diffie-Hellman prime sizes of DHE suites flagged by `--fail-on weak-dh`), hybrid handshake confirmation, server group preference and the `--require-pq` and `--require-pq-preferred` gates. |
 | Regression checks | `--baseline` compares a scan with an earlier JSON report and fails only on security regressions; `tlsanalyzer compare` does the same for two saved reports without scanning. |
 | Certificates | Trust status, issuer, subject, SANs, expiry, public key and signature details. |
-| CI policy | Exit codes, the `modern` and Mozilla Server Side TLS presets, SARIF output and JUnit XML output. |
+| CI policy | Exit codes, the `modern` policy, the Mozilla Server Side TLS, NIST SP 800-52r2, ANSSI and BSI TR-02102-2 presets, SARIF output and JUnit XML output. |
 
 ## Release Artifacts
 

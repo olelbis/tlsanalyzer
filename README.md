@@ -18,7 +18,7 @@ It is built for environments where the scanner should be easy to carry, easy to 
 
 ## Project Status
 
-`tlsanalyzer` is preview software on the `v0.39.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, key exchange group and post-quantum enumeration, Mozilla Server Side TLS presets, STARTTLS services and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
+`tlsanalyzer` is preview software on the `v0.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, key exchange group, post-quantum and Diffie-Hellman enumeration, policy presets that follow published guidelines (Mozilla, NIST, ANSSI and BSI), STARTTLS services and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
 
 External feedback is welcome, especially endpoint compatibility reports, policy false positives/negatives, JSON automation issues and installation or release-verification problems. See [Feedback and compatibility reports](docs/feedback.md) for useful commands and what to include.
 
@@ -65,6 +65,9 @@ tlsanalyzer --host example.com --markdown example.com.md
 tlsanalyzer --host example.com --policy modern --sarif tls.sarif --junit tls.xml
 tlsanalyzer --host example.com --policy modern
 tlsanalyzer --host example.com --policy mozilla-intermediate
+tlsanalyzer --host example.com --policy nist-sp800-52r2
+tlsanalyzer --host example.com --policy anssi-tls
+tlsanalyzer --host example.com --policy bsi-tr-02102-2
 tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
 tlsanalyzer --targets-file targets.json --concurrency 4 --retries 2 --json
 tlsanalyzer --host example.com --require-tls 1.3 --forbid-tls 1.0,1.1 --min-cert-days 30
@@ -72,6 +75,8 @@ tlsanalyzer --host example.com --enum-groups
 tlsanalyzer --host mail.example.com --starttls smtp
 tlsanalyzer --host ftp.example.com --starttls ftp
 tlsanalyzer --host db.example.com --starttls postgres
+tlsanalyzer --host 203.0.113.10 --starttls xmpp --sni chat.example.com
+tlsanalyzer --host ldap.example.com --starttls ldap
 tlsanalyzer --host example.com --require-pq
 tlsanalyzer --host example.com --require-pq-preferred
 tlsanalyzer --host example.com --fail-on weak-curve
@@ -92,6 +97,7 @@ Exit codes are stable for CI: `0` means success, `1` means input/runtime/report 
 - [Documentation site](https://olelbis.github.io/tlsanalyzer/): GitHub Pages entry point for the project documentation.
 - [User manual](docs/user-manual.md): installation, flags, examples, output formats and operational notes.
 - [JSON schema v1](docs/json-schema-v1.md): machine-readable output contract.
+- [Policy presets](docs/policy-presets.md): what the Mozilla, NIST SP 800-52r2, ANSSI and BSI presets check, requirement by requirement, and what they leave unchecked.
 - [Compatibility policy](docs/compatibility-policy.md): preview stability promises for CLI, JSON, policy and release behavior.
 - [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing, TLS 1.3 key exchange group enumeration, TLS 1.2 ECDHE curve enumeration and Diffie-Hellman prime sizes.
 - [Sample Markdown report](docs/example-report.md): example of the generated report format.

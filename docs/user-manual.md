@@ -68,7 +68,7 @@ opts.PolicyConfig = policy.Config{Name: policy.NameModern}
 result, err := analyzer.Run(opts, analyzer.Hooks{})
 ```
 
-Use `analyzer.DefaultOptions` for CLI-like defaults, then override host, port, SNI, timeout, minimum TLS version and policy settings as needed. The options that correspond to the newer flags are `EnumGroups` (`--enum-groups`), `StartTLS` (`--starttls`, with the port set by the caller) and `Baseline` (`--baseline`, a `*baseline.Report` taken from `baseline.Load(...).Lookup(host, port, sni)`); the gates are fields of `policy.Config`, such as `FailOn`, `RequirePostQuantum` and `RequirePostQuantumPreferred`.
+The built-in policies are the `policy.Name*` constants (`policy.NameModern`, `policy.NameMozillaIntermediate`, `policy.NameNISTSP80052r2`, `policy.NameANSSITLS`, `policy.NameBSITR021022` and so on), and `policy.Names()` lists them. Use `analyzer.DefaultOptions` for CLI-like defaults, then override host, port, SNI, timeout, minimum TLS version and policy settings as needed. The options that correspond to the newer flags are `EnumGroups` (`--enum-groups`), `StartTLS` (`--starttls`, with the port set by the caller) and `Baseline` (`--baseline`, a `*baseline.Report` taken from `baseline.Load(...).Lookup(host, port, sni)`); the gates are fields of `policy.Config`, such as `FailOn`, `RequirePostQuantum` and `RequirePostQuantumPreferred`.
 
 Operational target failures are represented in `result.Results` with scan statuses such as `network_error`, `timeout` and `handshake_error`. `Run` returns an error for caller hook failures, wrapped as `*analyzer.HookError`, and when the run cannot start, for example a `*starttls.Error` for a server that does not offer STARTTLS. `result.Policy` holds the evaluated gates, baseline regressions included.
 
@@ -492,6 +492,16 @@ Evaluate a built-in policy:
 ```bash
 tlsanalyzer --host example.com --policy modern
 ```
+
+| Policy | What it follows |
+| --- | --- |
+| `modern` | tlsanalyzer's own baseline: TLS 1.2 or newer, no weak ciphers, a valid certificate. |
+| `mozilla-modern`, `mozilla-intermediate` | Mozilla Server Side TLS guidelines 6.0. |
+| `nist-sp800-52r2` | NIST SP 800-52 Revision 2 (August 2019). |
+| `anssi-tls` | ANSSI TLS guide version 1.2 (March 2020). |
+| `bsi-tr-02102-2` | BSI TR-02102-2 version 2026-01. |
+
+The five presets are described below and, requirement by requirement, in [Policy presets](policy-presets.md).
 
 The `modern` policy fails the run when it detects:
 

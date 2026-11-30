@@ -30,9 +30,13 @@ creates a temporary output directory and removes it when it exits.
 | TLS 1.2 ECDHE curves | `www.example.com` with SNI `example.com` | `--min-version 1.2 --enum-groups`, then `--fail-on weak-curve` | The console lists `Accepted ECDHE Curves`, and the weak-curve gate exits `0` on a modern endpoint. |
 | Diffie-Hellman primes | `dh1024.badssl.com`, `dh2048.badssl.com` | `--min-version 1.0 --fail-on weak-dh` | Exit `3` with a `weak-dh` failure naming a 1024-bit prime for `dh1024`; exit `0` and a 2048-bit prime for `dh2048`. Run by `scripts/validate-badssl.sh`. |
 | Mozilla preset | `www.example.com` with SNI `example.com` | `--min-version 1.2 --policy mozilla-intermediate --json` | Exit `0` or `3` depending on the endpoint, with the preset named in the JSON policy. |
+| Regulatory presets | `www.example.com` with SNI `example.com` | `--policy nist-sp800-52r2`, `anssi-tls`, `bsi-tr-02102-2` with `--json` | Exit `0` or `3` depending on the endpoint, with the preset named in the JSON policy. |
 | Baseline self-check | `www.example.com` with SNI `example.com` | `--force-ciphers --json > base.json`, then `--baseline base.json` | The second run exits `0` with no `baseline` policy failure. |
 | Compare subcommand | the baseline of the previous row | `compare base.json base.json`, `compare --json`, and a missing file | Exit `0` with `no regressions`, `"passed": true` in JSON, and exit `1` for the missing file. |
 | STARTTLS smtp | `smtp.gmail.com:587` | `--starttls smtp --port 587 --json` | Exit `0`, `"starttls": "smtp"` and a supported TLS version. The same scan of a web port with `--starttls smtp` exits `1` with a `starttls smtp` message. |
+| STARTTLS ftp | `test.rebex.net:21` | `--starttls ftp --json` | Exit `0` and `"starttls": "ftp"`. |
+| STARTTLS xmpp | `jabber.org:5222` | `--starttls xmpp --json` | Exit `0` and `"starttls": "xmpp"`. |
+| STARTTLS ldap | `db.debian.org:389` | `--starttls ldap --timeout 30 --json` | Exit `0` and `"starttls": "ldap"`; the server answers slowly. |
 | Markdown report | `www.example.com` with SNI `example.com` | `--markdown <tempfile>` | Markdown report contains summary, TLS table and cipher section. |
 | Policy pass smoke | `www.example.com` with SNI `example.com` | `--min-version 1.3 --policy modern --json` | Command exits successfully and emits JSON policy evidence. |
 | Certificate validation failure | `expired.badssl.com` | `--min-version 1.2 --json` | JSON reports invalid certificate evidence separately from TLS support. |

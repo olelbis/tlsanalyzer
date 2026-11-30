@@ -16,6 +16,7 @@ releases unless a changelog entry explicitly calls out a breaking change.
 | CLI exit codes | `0`, `1`, `2` and `3` keep their documented meanings, for `tlsanalyzer compare` too. |
 | JSON schema v1 | Existing documented fields, types and enum meanings are preserved. |
 | Policy checks | Built-in check names, including `baseline`, `require-pq` and `require-pq-preferred`, and policy failure exit behavior are preserved. |
+| Policy presets | A preset follows one revision of its document, named in [Policy presets](policy-presets.md). A newer revision becomes a new preset, and the requirements listed for an existing preset are not loosened. Fixing a reading that contradicts the document is a bug fix and is listed in the changelog. `bsi-tr-02102-2` depends on the year of the scan by design, because the BSI recommendations have periods of use. |
 | Report separation | TLS protocol support remains separate from certificate validation status. |
 | Evidence labels | Raw-probed, observed and negotiated evidence, and the `clienthello-serverhello` version and cipher evidence, remain explicitly labeled. |
 | `compare` output | `tlsanalyzer compare --json` keeps its documented fields and exit codes (see [JSON schema v1](json-schema-v1.md#compare-report-object)). |

@@ -1,6 +1,6 @@
 # Feedback and Compatibility Reports
 
-`tlsanalyzer` is preview software on the `v0.39.x` line. The most useful external feedback is
+`tlsanalyzer` is preview software on the `v0.x` line. The most useful external feedback is
 real-world evidence from endpoints, CI runs and package installations that the
 maintainers cannot reproduce locally.
 
@@ -14,7 +14,7 @@ Please open an issue when you see:
 - `--baseline` or `tlsanalyzer compare` failures or notes that do not match what changed on the endpoint.
 - STARTTLS dialogues (`--starttls smtp|imap|pop3|ftp|postgres|xmpp|xmpp-server|ldap`) that fail against a server that does offer TLS, or pass against one that does not.
 - Certificate validation, public key, signature or expiry details that look wrong.
-- Policy checks that fail or pass unexpectedly.
+- Policy checks that fail or pass unexpectedly. For the NIST, ANSSI and BSI presets, say which requirement of [Policy presets](policy-presets.md) you read differently.
 - JSON, SARIF, JUnit or Markdown output that is hard to consume in automation.
 - Release binary, Linux package, container image or attestation verification
   problems.

@@ -4,6 +4,11 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+### Changed
+
+- Documentation aligned with `v0.41.0`: the project status no longer names a minor version, the README, site and manual list the five presets and the XMPP and LDAP examples, the JSON schema lists the `cert-signature` and `group-allowlist` checks, the compatibility policy states what a preset promises, and the validation matrix and `scripts/validate-real-world.sh` cover the FTP, XMPP, LDAP and regulatory preset checks.
+- The Go documentation of the `policy` package describes the presets.
+
 ## v0.41.0 - 2026-11-30
 
 ### Added

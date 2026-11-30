@@ -157,6 +157,19 @@ if [ "$LAST_EXIT" -ne 0 ] && [ "$LAST_EXIT" -ne 3 ]; then
 fi
 assert_contains "$TMP_DIR/mozilla.json" '"mozilla-intermediate"'
 
+section "Regulatory presets"
+for preset in nist-sp800-52r2 anssi-tls bsi-tr-02102-2; do
+  run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --policy "$preset" --json > "$TMP_DIR/$preset.json"
+  # Like the Mozilla preset, the verdict depends on the endpoint; only the
+  # contract is asserted: the preset ran and exited 0 or 3.
+  if [ "$LAST_EXIT" -ne 0 ] && [ "$LAST_EXIT" -ne 3 ]; then
+    echo "Exit code inatteso in: $preset (atteso 0 o 3, ottenuto $LAST_EXIT)" >&2
+    cat "$TMP_DIR/$preset.json" >&2
+    exit 1
+  fi
+  assert_contains "$TMP_DIR/$preset.json" "\"$preset\""
+done
+
 section "baseline self-check"
 run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --force-ciphers --enum-groups --json > "$TMP_DIR/base.json"
 assert_exit 0 "baseline recording" "$TMP_DIR/base.json"
