@@ -4,6 +4,8 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+## v0.41.0 - 2026-11-30
+
 ### Added
 
 - `--policy nist-sp800-52r2` and `--policy anssi-tls`: policy presets that follow NIST SP 800-52 Revision 2 (August 2019) and the ANSSI guide *Recommandations de sécurité relatives à TLS*, version 1.2 (March 2020). They check the TLS versions, the cipher suites of the document (`cipher-allowlist`, for TLS 1.2 and TLS 1.3), the certificate key (`cert-key`), signature (`cert-signature`) and lifespan (`cert-lifespan`); `nist-sp800-52r2` also checks ECDHE curves and Diffie-Hellman primes (`weak-curve`, `weak-dh`). Each requirement, its section or recommendation number, how the preset reads it and what is not checked are listed in `docs/policy-presets.md`.
