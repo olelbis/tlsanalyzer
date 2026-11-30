@@ -16,9 +16,10 @@
 </div>
 
 <div class="notice">
-  <strong>Project status:</strong> preview software on the <code>v0.33.x</code>
-  line. Feature work has resumed, focused on raw cipher probing, post-quantum
-  key exchange group enumeration and baseline comparison; the compatibility
+  <strong>Project status:</strong> preview software on the <code>v0.38.x</code>
+  line. Feature work has resumed, focused on raw cipher probing, key exchange
+  group and post-quantum enumeration, Mozilla presets, STARTTLS services and
+  baseline comparison; the compatibility
   policy still applies and a beta/v1 decision stays open until there is more
   real-world usage. Endpoint compatibility reports and automation feedback are
   welcome.
@@ -31,6 +32,9 @@ tlsanalyzer --host example.com
 tlsanalyzer --host example.com --policy modern
 tlsanalyzer --host example.com --json
 tlsanalyzer --host example.com --markdown example.com.md
+tlsanalyzer --host mail.example.com --starttls smtp
+tlsanalyzer --host example.com --enum-groups
+tlsanalyzer compare baseline.json current.json
 ```
 
 Container image:
@@ -56,7 +60,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clea
   </a>
   <a class="doc-card" href="tlsprobe-package.html">
     <span>TLS probe package</span>
-    Preview Go API for ClientHello-only cipher evidence and TLS 1.3 group enumeration.
+    Preview Go API for ClientHello-only cipher evidence, TLS 1.3 group and TLS 1.2 curve enumeration.
   </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>
