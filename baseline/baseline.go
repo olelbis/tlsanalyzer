@@ -122,6 +122,23 @@ func (s *Set) Lookup(host, port, serverName string) (*Report, bool) {
 	return nil, false
 }
 
+// Target is one report of a Set with the target it was recorded for.
+type Target struct {
+	Host       string
+	Port       string
+	ServerName string
+	Report     *Report
+}
+
+// Reports returns the reports of the set in file order.
+func (s *Set) Reports() []Target {
+	targets := make([]Target, 0, len(s.reports))
+	for _, e := range s.reports {
+		targets = append(targets, Target{Host: e.host, Port: e.port, ServerName: e.serverName, Report: e.report})
+	}
+	return targets
+}
+
 // Targets lists the host:port pairs the baseline holds, for error messages.
 func (s *Set) Targets() []string {
 	targets := make([]string, 0, len(s.reports))

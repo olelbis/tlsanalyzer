@@ -655,6 +655,19 @@ In batch mode pass a batch report recorded with `--targets-file ... --json`. Eac
 
 A baseline recorded with another JSON schema major version is refused. Scan the same range it was recorded with: versions the baseline has and the run did not scan (`--min-version`) are listed in a note and not compared.
 
+#### Comparing two reports without scanning
+
+`tlsanalyzer compare` applies the same rules to two reports that already exist, so nothing is scanned and nothing touches the network:
+
+```bash
+tlsanalyzer compare baseline.json current.json
+tlsanalyzer compare --json baseline.json current.json
+```
+
+Each file can be a single-target or a batch report, in any combination. Every target of the current report is compared with its entry in the baseline, matched by host, port and SNI as for `--baseline`; failures are the same regressions and everything else is a `baseline:` note. Targets that are in only one of the files are listed and not compared. The exit code is `0` when no target regressed, `3` when at least one did, `1` when a file cannot be read, is not a tlsanalyzer report, has another schema major version, or when the two files have no target in common (comparing nothing must not look like a pass), and `2` for a flag error. `--json` prints `{"passed", "targets": [{"host", "port", "passed", "failures", "notes"}], "only_in_baseline", "only_in_current"}` instead of the text.
+
+What can be compared is what the two files hold: a baseline recorded with `--force-ciphers` and `--enum-groups` and a current report without them compares the versions and certificates, and says in a note that the cipher suites or groups were not compared. It suits audits and CI jobs that keep scan results as artifacts and judge them later, and re-checking an old report against a newer one.
+
 ## Interpreting Scan Status
 
 Each TLS version has a scan status:
