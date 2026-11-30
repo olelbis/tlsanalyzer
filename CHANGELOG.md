@@ -4,6 +4,8 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+## v0.39.0 - 2026-11-30
+
 ### Added
 
 - `--enum-groups` now also reads the size of the finite-field Diffie-Hellman prime a TLS 1.0 to 1.2 server uses for DHE cipher suites. One extra ClientHello per supported version offers every DHE suite (EXPORT suites excluded), reads dh_p from the ServerKeyExchange and drops the connection; no key exchange is completed. The console prints `Diffie-Hellman Parameters`, the Markdown report lists it, and the JSON result has `dh_parameters` (`bits`, `weak`, `cipher_suite`, `evidence`) and, when the probe could not tell, `dh_parameters_incomplete`. Primes under 2048 bits are weak (Logjam).
