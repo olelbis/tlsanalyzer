@@ -106,6 +106,9 @@ func runBatch(cfg cliConfig, stdout io.Writer, stderr io.Writer) int {
 
 	if humanOutput {
 		output.PrintBatchSummary(stdout, reports)
+		if len(reports) > 1 {
+			output.PrintFleetSummary(stdout, output.BuildFleetSummary(reports, time.Now()))
+		}
 	}
 	if cfg.outputSARIF != "" {
 		if err := output.WriteSARIFBatchReportToFile(reports, cfg.outputSARIF); err != nil {

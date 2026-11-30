@@ -44,7 +44,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Writes SARIF and JUnit XML reports for CI and security dashboards.
 - Exports a CycloneDX 1.6 cryptographic bill of materials (CBOM) of the protocols, suites, algorithms, groups and certificates a scan observed.
 - Reads dependency-free JSON config files for repeatable scans.
-- Scans target lists with bounded concurrency and retry controls.
+- Scans target lists with bounded concurrency and retry controls, and ends a batch with a fleet summary: legacy TLS, missing TLS 1.3, post-quantum key exchange, invalid or expiring certificates and the policy checks that fail most.
 - Evaluates configurable TLS policy checks for CI workflows.
 - Prints a concise summary for supported TLS versions, certificate validation and cipher findings.
 - Builds multi-platform release binaries, Linux packages and verifiable release metadata with GitHub Actions.
