@@ -3,7 +3,7 @@
 `--cbom FILE` writes what a scan observed as a [CycloneDX](https://cyclonedx.org/) 1.6 Cryptography Bill of Materials: an inventory of the protocols, cipher suites, algorithms, key exchange groups and certificates an endpoint exposes. It is meant for crypto-inventory and post-quantum migration tooling, and it can sit next to a policy verdict from the same scan.
 
 ```bash
-tlsanalyzer --host example.com --enum-groups --cbom example.com
+tlsanalyzer --host example.com --force-ciphers --enum-groups --cbom example.com
 tlsanalyzer --host example.com --policy bsi-tr-02102-2 --cbom example.com.cdx.json
 tlsanalyzer --targets-file targets.json --cbom fleet.cdx.json
 ```
@@ -26,6 +26,8 @@ Every asset is a `cryptographic-asset` component. One document covers one scan o
 Properties named `tlsanalyzer:*` hold what CycloneDX has no field for: the target (`host:port`), the `--starttls` protocol, the policy name and outcome (`modern:pass`), whether the cipher suites were observed or only the negotiated suite is known, and the version evidence.
 
 ## What it does not contain
+
+Without `--force-ciphers` the scan only knows the suite each version negotiated, so a protocol component lists that one suite and carries `tlsanalyzer:cipher-suites-observed` set to `false`; use `--force-ciphers` for the full list. A certificate is linked to the protocol versions whose handshake served it, so an endpoint that serves an ECDSA certificate to one handshake and an RSA certificate to another lists both.
 
 The CBOM lists observed facts only. A TLS version the endpoint rejected, a target that could not be reached and a group that was not enumerated do not appear. Without `--enum-groups` a TLS 1.3 protocol lists only the group of the handshake, and the TLS 1.2 curves and Diffie-Hellman size are absent. When cipher probing could not classify every suite, the protocol component carries `tlsanalyzer:cipher-evidence-incomplete` set to `true`, and the list may be missing suites.
 

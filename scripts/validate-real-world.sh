@@ -171,7 +171,7 @@ for preset in nist-sp800-52r2 anssi-tls bsi-tr-02102-2; do
 done
 
 section "CBOM export"
-run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --enum-groups --cbom "$TMP_DIR/inventory" --no-clear > "$TMP_DIR/cbom.txt"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --force-ciphers --enum-groups --cbom "$TMP_DIR/inventory" --no-clear > "$TMP_DIR/cbom.txt"
 assert_exit 0 "CBOM export" "$TMP_DIR/cbom.txt"
 assert_contains "$TMP_DIR/cbom.txt" "CBOM report saved"
 assert_contains "$TMP_DIR/inventory.cdx.json" '"bomFormat": "CycloneDX"'

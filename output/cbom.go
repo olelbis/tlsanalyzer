@@ -329,15 +329,17 @@ func (b *cbomBuilder) addTarget(report TargetReport) {
 		targetProps = append(targetProps, cbomProperty{Name: "tlsanalyzer:policy", Value: report.Policy.Name + ":" + outcome})
 	}
 
-	certRefs := b.addCertificates(report.Results)
-	leaf := ""
-	if len(certRefs) > 0 {
-		leaf = certRefs[0]
-	}
-
 	for _, result := range report.Results {
 		if !result.Supported {
 			continue
+		}
+		// Each version is linked to the certificate it served: a server can
+		// present an ECDSA certificate to one handshake and an RSA one to
+		// another.
+		certRefs := b.addCertificates(result)
+		leaf := ""
+		if len(certRefs) > 0 {
+			leaf = certRefs[0]
 		}
 		b.addProtocol(label, targetProps, result, leaf)
 	}
@@ -398,27 +400,27 @@ func (b *cbomBuilder) addProtocol(label string, targetProps []cbomProperty, resu
 	b.dependsOn(ref, leafCert)
 }
 
-// addCertificates adds the leaf and the rest of the chain of the first result
-// that carries a certificate, and returns their bom-refs, leaf first.
-func (b *cbomBuilder) addCertificates(results []scan.TLSScanResult) []string {
-	var chain []*x509.Certificate
-	for _, result := range results {
-		if result.Certificate == nil {
+// addCertificates adds the certificate a handshake served and the rest of its
+// chain, links each certificate to the next one, and returns their bom-refs,
+// leaf first.
+func (b *cbomBuilder) addCertificates(result scan.TLSScanResult) []string {
+	if result.Certificate == nil {
+		return nil
+	}
+	chain := []*x509.Certificate{result.Certificate}
+	for _, info := range result.CertInfos {
+		cert := parseCertPEM(info.PEM)
+		if cert == nil || cert.Equal(result.Certificate) {
 			continue
 		}
-		chain = append(chain, result.Certificate)
-		for _, info := range result.CertInfos {
-			cert := parseCertPEM(info.PEM)
-			if cert == nil || cert.Equal(result.Certificate) {
-				continue
-			}
-			chain = append(chain, cert)
-		}
-		break
+		chain = append(chain, cert)
 	}
 	var refs []string
 	for _, cert := range chain {
 		refs = append(refs, b.addCertificate(cert))
+	}
+	for i := 0; i+1 < len(refs); i++ {
+		b.dependsOn(refs[i], refs[i+1])
 	}
 	return refs
 }
