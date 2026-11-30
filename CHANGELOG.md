@@ -4,6 +4,8 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+## v0.38.0 - 2026-11-30
+
 ### Added
 
 - `--starttls ftp` (explicit FTPS: `AUTH TLS`, answered with `234`) and `--starttls postgres` (the `SSLRequest` message, answered with `S`), with the default ports 21 and 5432. Like the mail protocols they apply to every connection of the scan, the raw probes and the group enumeration included, and stop at the server's agreement to start TLS: no login, startup message or query is sent.
