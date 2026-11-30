@@ -95,6 +95,9 @@ Write enabled policy findings as SARIF v2.1.0.
 .BR --junit " " \fIfile\fR
 Write scan status and policy results as JUnit XML.
 .TP
+.BR --cbom " " \fIfile\fR
+Write a CycloneDX 1.6 cryptographic bill of materials of the observed protocols, cipher suites, algorithms, key exchange groups and certificates. The file name gets the .cdx.json suffix unless it already ends in .json.
+.TP
 .BR --json
 Write the scan result as JSON to standard output.
 .TP

@@ -4,6 +4,11 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+### Added
+
+- `--cbom FILE` (and the `cbom` config key) writes a CycloneDX 1.6 cryptographic bill of materials: a `protocol` component for every TLS version the endpoint accepted with its cipher suites and their registry identifiers, `algorithm` components for the key agreement, signature, bulk cipher and hash or MAC they name and for the key exchange groups and Diffie-Hellman size, and `certificate` and public-key components for the chain, linked by `dependencies`. A batch run writes one document, with shared algorithms and certificates listed once. The JSON report and its schema version are unchanged. See `docs/cbom.md`.
+- The `tlsanalyzer` command has a package comment, so its page on pkg.go.dev is no longer empty.
+
 ### Changed
 
 - Documentation aligned with `v0.41.0`: the project status no longer names a minor version, the README, site and manual list the five presets and the XMPP and LDAP examples, the JSON schema lists the `cert-signature` and `group-allowlist` checks, the compatibility policy states what a preset promises, and the validation matrix and `scripts/validate-real-world.sh` cover the FTP, XMPP, LDAP and regulatory preset checks.

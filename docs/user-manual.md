@@ -183,6 +183,8 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
         Write policy findings to a SARIF file
   --junit string
         Write scan and policy results to a JUnit XML file
+  --cbom string
+        Write a CycloneDX 1.6 cryptographic bill of materials (CBOM) to a .cdx.json file
 ```
 
 Subcommand:
@@ -229,6 +231,7 @@ See [output-examples.md](output-examples.md) for small examples that explain neg
   "json": true,
   "sarif": "tlsanalyzer.sarif",
   "junit": "tlsanalyzer.xml",
+  "cbom": "tlsanalyzer.cdx.json",
   "no_clear": true,
   "targets_file": "targets.json",
   "concurrency": 4,
@@ -272,7 +275,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --host override.exampl
 
 Unknown JSON fields are rejected so configuration typos fail early.
 
-The top level accepts the scan flags under their snake_case names: `host`, `port`, `sni`, `starttls`, `timeout`, `min_version`, `force_ciphers`, `skip_verify`, `enum_groups`, `baseline`, `cert`, `checkcert`, `output`, `markdown`, `sarif`, `junit`, `json`, `no_clear`, `compact`, `targets_file`, `concurrency`, `retries`, `retry_backoff`, `target` and `profile`, plus the policy keys below. A named entry in `targets` takes `host`, `port`, `sni` and `starttls`. A named entry in `profiles`, and the top level, take the policy keys:
+The top level accepts the scan flags under their snake_case names: `host`, `port`, `sni`, `starttls`, `timeout`, `min_version`, `force_ciphers`, `skip_verify`, `enum_groups`, `baseline`, `cert`, `checkcert`, `output`, `markdown`, `sarif`, `junit`, `cbom`, `json`, `no_clear`, `compact`, `targets_file`, `concurrency`, `retries`, `retry_backoff`, `target` and `profile`, plus the policy keys below. A named entry in `targets` takes `host`, `port`, `sni` and `starttls`. A named entry in `profiles`, and the top level, take the policy keys:
 
 | Key | Flag |
 | --- | --- |
@@ -341,6 +344,17 @@ tlsanalyzer --host example.com --policy modern --junit tlsanalyzer.xml
 ```
 
 JUnit output includes one testcase per scanned TLS version. Network, timeout and handshake execution errors are reported as JUnit errors, while policy failures are reported as JUnit failures.
+
+### CBOM (CycloneDX)
+
+Write a CycloneDX 1.6 cryptographic bill of materials of what the scan observed:
+
+```bash
+tlsanalyzer --host example.com --enum-groups --cbom example.com
+tlsanalyzer --targets-file targets.json --cbom fleet.cdx.json
+```
+
+The file name gets the `.cdx.json` suffix unless it already ends in `.json`. The document lists the TLS versions and cipher suites the endpoint accepted, the algorithms and key exchange groups behind them, and the certificate chain. [CBOM export](cbom.md) describes the mapping and what is left out.
 
 ### Markdown report
 

@@ -170,6 +170,20 @@ for preset in nist-sp800-52r2 anssi-tls bsi-tr-02102-2; do
   assert_contains "$TMP_DIR/$preset.json" "\"$preset\""
 done
 
+section "CBOM export"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --enum-groups --cbom "$TMP_DIR/inventory" --no-clear > "$TMP_DIR/cbom.txt"
+assert_exit 0 "CBOM export" "$TMP_DIR/cbom.txt"
+assert_contains "$TMP_DIR/cbom.txt" "CBOM report saved"
+assert_contains "$TMP_DIR/inventory.cdx.json" '"bomFormat": "CycloneDX"'
+assert_contains "$TMP_DIR/inventory.cdx.json" '"specVersion": "1.6"'
+assert_contains "$TMP_DIR/inventory.cdx.json" '"assetType": "protocol"'
+assert_contains "$TMP_DIR/inventory.cdx.json" '"assetType": "certificate"'
+# With a CycloneDX validator installed, also check the document against the
+# official 1.6 schema.
+if command -v cyclonedx >/dev/null 2>&1; then
+  cyclonedx validate --input-file "$TMP_DIR/inventory.cdx.json" --input-version v1_6 --fail-on-errors >/dev/null
+fi
+
 section "baseline self-check"
 run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --force-ciphers --enum-groups --json > "$TMP_DIR/base.json"
 assert_exit 0 "baseline recording" "$TMP_DIR/base.json"

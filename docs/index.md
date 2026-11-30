@@ -71,6 +71,10 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.41.0 --host example.com --no-clea
     <span>Policy presets</span>
     What the Mozilla, NIST SP 800-52r2, ANSSI and BSI presets check, section by section, and what they leave unchecked.
   </a>
+  <a class="doc-card" href="cbom.html">
+    <span>CBOM export</span>
+    The CycloneDX 1.6 cryptographic bill of materials a scan writes with <code>--cbom</code>, and what it leaves out.
+  </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>
     Human-readable Markdown report with TLS 1.3 raw-probe evidence and key exchange groups.
@@ -110,6 +114,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.41.0 --host example.com --no-clea
 | Regression checks | `--baseline` compares a scan with an earlier JSON report and fails only on security regressions; `tlsanalyzer compare` does the same for two saved reports without scanning. |
 | Certificates | Trust status, issuer, subject, SANs, expiry, public key and signature details. |
 | CI policy | Exit codes, the `modern` policy, the Mozilla Server Side TLS, NIST SP 800-52r2, ANSSI and BSI TR-02102-2 presets, SARIF output and JUnit XML output. |
+| CBOM | `--cbom` writes a CycloneDX 1.6 cryptographic bill of materials of what the scan observed. |
 
 ## Release Artifacts
 

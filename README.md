@@ -42,6 +42,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Exports human-readable Markdown reports.
 - Emits JSON for scripts and automation.
 - Writes SARIF and JUnit XML reports for CI and security dashboards.
+- Exports a CycloneDX 1.6 cryptographic bill of materials (CBOM) of the protocols, suites, algorithms, groups and certificates a scan observed.
 - Reads dependency-free JSON config files for repeatable scans.
 - Scans target lists with bounded concurrency and retry controls.
 - Evaluates configurable TLS policy checks for CI workflows.
@@ -63,6 +64,7 @@ tlsanalyzer --host example.com --min-version 1.2
 tlsanalyzer --host example.com --json
 tlsanalyzer --host example.com --markdown example.com.md
 tlsanalyzer --host example.com --policy modern --sarif tls.sarif --junit tls.xml
+tlsanalyzer --host example.com --enum-groups --cbom example.com
 tlsanalyzer --host example.com --policy modern
 tlsanalyzer --host example.com --policy mozilla-intermediate
 tlsanalyzer --host example.com --policy nist-sp800-52r2
@@ -98,6 +100,7 @@ Exit codes are stable for CI: `0` means success, `1` means input/runtime/report 
 - [User manual](docs/user-manual.md): installation, flags, examples, output formats and operational notes.
 - [JSON schema v1](docs/json-schema-v1.md): machine-readable output contract.
 - [Policy presets](docs/policy-presets.md): what the Mozilla, NIST SP 800-52r2, ANSSI and BSI presets check, requirement by requirement, and what they leave unchecked.
+- [CBOM export](docs/cbom.md): the CycloneDX 1.6 cryptographic bill of materials a scan can write, what it maps and what it leaves out.
 - [Compatibility policy](docs/compatibility-policy.md): preview stability promises for CLI, JSON, policy and release behavior.
 - [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing, TLS 1.3 key exchange group enumeration, TLS 1.2 ECDHE curve enumeration and Diffie-Hellman prime sizes.
 - [Sample Markdown report](docs/example-report.md): example of the generated report format.

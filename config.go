@@ -19,6 +19,7 @@ type fileConfig struct {
 	Markdown       *string                      `json:"markdown,omitempty"`
 	SARIF          *string                      `json:"sarif,omitempty"`
 	JUnit          *string                      `json:"junit,omitempty"`
+	CBOM           *string                      `json:"cbom,omitempty"`
 	ForceCiphers   *bool                        `json:"force_ciphers,omitempty"`
 	SkipVerify     *bool                        `json:"skip_verify,omitempty"`
 	JSON           *bool                        `json:"json,omitempty"`
@@ -144,6 +145,7 @@ func applyFileConfigValues(cfg *cliConfig, file fileConfig) {
 	applyString(&cfg.outputMarkdown, file.Markdown)
 	applyString(&cfg.outputSARIF, file.SARIF)
 	applyString(&cfg.outputJUnit, file.JUnit)
+	applyString(&cfg.outputCBOM, file.CBOM)
 	applyBool(&cfg.forceCiphers, file.ForceCiphers)
 	applyBool(&cfg.skipVerify, file.SkipVerify)
 	applyBool(&cfg.outputJSON, file.JSON)
@@ -225,6 +227,9 @@ func overlayExplicitCLIValues(dst *cliConfig, src cliConfig, explicit map[string
 	}
 	if explicit["junit"] {
 		dst.outputJUnit = src.outputJUnit
+	}
+	if explicit["cbom"] {
+		dst.outputCBOM = src.outputCBOM
 	}
 	if explicit["force-ciphers"] {
 		dst.forceCiphers = src.forceCiphers
