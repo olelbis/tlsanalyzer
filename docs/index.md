@@ -17,7 +17,7 @@
 </div>
 
 <div class="notice">
-  <strong>Project status:</strong> preview software on the <code>v0.38.x</code>
+  <strong>Project status:</strong> preview software on the <code>v0.39.x</code>
   line. Feature work has resumed, focused on raw cipher probing, key exchange
   group and post-quantum enumeration, Mozilla presets, STARTTLS services and
   baseline comparison; the compatibility
@@ -41,7 +41,7 @@ tlsanalyzer compare baseline.json current.json
 Container image:
 
 ```bash
-docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clear
+docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.39.0 --host example.com --no-clear
 ```
 
 ## Documentation Map

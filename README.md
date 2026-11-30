@@ -18,7 +18,7 @@ It is built for environments where the scanner should be easy to carry, easy to 
 
 ## Project Status
 
-`tlsanalyzer` is preview software on the `v0.38.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, key exchange group and post-quantum enumeration, Mozilla Server Side TLS presets, STARTTLS services and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
+`tlsanalyzer` is preview software on the `v0.39.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, key exchange group and post-quantum enumeration, Mozilla Server Side TLS presets, STARTTLS services and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
 
 External feedback is welcome, especially endpoint compatibility reports, policy false positives/negatives, JSON automation issues and installation or release-verification problems. See [Feedback and compatibility reports](docs/feedback.md) for useful commands and what to include.
 
@@ -268,7 +268,7 @@ man tlsanalyzer
 Release tags publish a minimal multi-arch image to GitHub Container Registry:
 
 ```bash
-docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clear
+docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.39.0 --host example.com --no-clear
 docker run --rm ghcr.io/olelbis/tlsanalyzer:latest --host example.com --policy modern --no-clear
 ```
 
