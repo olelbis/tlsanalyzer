@@ -67,8 +67,8 @@ func TestRunWritesCBOM(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("run() exit code = %d, want 0\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "CBOM report saved") {
-		t.Fatalf("stdout does not mention the CBOM:\n%s", stdout.String())
+	if !strings.Contains(stdout.String(), "CBOM report saved to "+path+".cdx.json") {
+		t.Fatalf("stdout does not name the file that was written:\n%s", stdout.String())
 	}
 
 	doc := readCLICBOM(t, path+".cdx.json")
