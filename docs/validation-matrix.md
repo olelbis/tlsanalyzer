@@ -27,10 +27,27 @@ creates a temporary output directory and removes it when it exits.
 | TLS 1.3 raw probing | `www.example.com` with SNI `example.com` | `--min-version 1.3 --force-ciphers --no-clear` | Raw-probed cipher list and ClientHello-only summary. |
 | JSON shape | `www.example.com` with SNI `example.com` | `--min-version 1.3 --force-ciphers --json` | `schema_version`, `scanner_version`, `cipher_discovery` and raw probe evidence are present. |
 | Key exchange groups | `www.example.com` with SNI `example.com` | `--min-version 1.3 --enum-groups --json` | `key_exchange_groups` contains at least the negotiated group and `key_exchange_groups_incomplete` is absent. |
+| TLS 1.2 ECDHE curves | `www.example.com` with SNI `example.com` | `--min-version 1.2 --enum-groups`, then `--fail-on weak-curve` | The console lists `Accepted ECDHE Curves`, and the weak-curve gate exits `0` on a modern endpoint. |
+| Mozilla preset | `www.example.com` with SNI `example.com` | `--min-version 1.2 --policy mozilla-intermediate --json` | Exit `0` or `3` depending on the endpoint, with the preset named in the JSON policy. |
 | Baseline self-check | `www.example.com` with SNI `example.com` | `--force-ciphers --json > base.json`, then `--baseline base.json` | The second run exits `0` with no `baseline` policy failure. |
+| Compare subcommand | the baseline of the previous row | `compare base.json base.json`, `compare --json`, and a missing file | Exit `0` with `no regressions`, `"passed": true` in JSON, and exit `1` for the missing file. |
+| STARTTLS smtp | `smtp.gmail.com:587` | `--starttls smtp --port 587 --json` | Exit `0`, `"starttls": "smtp"` and a supported TLS version. The same scan of a web port with `--starttls smtp` exits `1` with a `starttls smtp` message. |
 | Markdown report | `www.example.com` with SNI `example.com` | `--markdown <tempfile>` | Markdown report contains summary, TLS table and cipher section. |
 | Policy pass smoke | `www.example.com` with SNI `example.com` | `--min-version 1.3 --policy modern --json` | Command exits successfully and emits JSON policy evidence. |
 | Certificate validation failure | `expired.badssl.com` | `--min-version 1.2 --json` | JSON reports invalid certificate evidence separately from TLS support. |
+
+### Optional STARTTLS targets
+
+The script runs the SMTP check by default and skips any STARTTLS check whose host is empty. FTP and PostgreSQL have no public server to rely on, so their checks run only when you point them at one you can scan:
+
+```bash
+TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST=mail.example.com TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT=25 scripts/validate-real-world.sh
+TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST=ftp.example.com scripts/validate-real-world.sh
+TLSANALYZER_VALIDATION_STARTTLS_POSTGRES_HOST=db.example.com scripts/validate-real-world.sh
+TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST= scripts/validate-real-world.sh
+```
+
+The last line skips the SMTP check, for a network that blocks outbound mail ports.
 
 ## badssl Exit-Code Matrix
 

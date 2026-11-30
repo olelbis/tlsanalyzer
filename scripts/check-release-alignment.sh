@@ -13,14 +13,14 @@ tag_commit="$(git rev-list -n 1 "${latest_tag}")"
 if [[ "${head_commit}" != "${tag_commit}" ]]; then
   release_required=0
   while IFS= read -r file; do
-    if [[ "${file}" != docs/* && "${file}" != "README.md" && "${file}" != "BACKLOG.md" && "${file}" != "scripts/check-release-alignment.sh" ]]; then
+    if [[ "${file}" != docs/* && "${file}" != "README.md" && "${file}" != "BACKLOG.md" && "${file}" != "scripts/check-release-alignment.sh" && "${file}" != scripts/validate-* ]]; then
       release_required=1
       break
     fi
   done < <(git diff --name-only "${latest_tag}"..HEAD)
 
   if [[ "${release_required}" -eq 0 ]]; then
-    echo "main has only documentation or release-alignment check changes after latest release tag ${latest_tag}; release alignment is still acceptable."
+    echo "main has only documentation, validation script or release-alignment check changes after latest release tag ${latest_tag}; release alignment is still acceptable."
     exit 0
   fi
 
