@@ -18,7 +18,7 @@ It is built for environments where the scanner should be easy to carry, easy to 
 
 ## Project Status
 
-`tlsanalyzer` is preview software on the `v0.33.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, post-quantum key exchange group enumeration and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
+`tlsanalyzer` is preview software on the `v0.38.x` line. Feature work has resumed, focused on what a plain cipher list does not give you: raw probing of legacy and TLS 1.3 cipher suites, key exchange group and post-quantum enumeration, Mozilla Server Side TLS presets, STARTTLS services and baseline comparison for regression checks. The contracts in the [compatibility policy](docs/compatibility-policy.md) still apply, and a beta/v1 decision stays open until there is more real-world usage.
 
 External feedback is welcome, especially endpoint compatibility reports, policy false positives/negatives, JSON automation issues and installation or release-verification problems. See [Feedback and compatibility reports](docs/feedback.md) for useful commands and what to include.
 
@@ -30,6 +30,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Raw-probes legacy TLS 1.0 to 1.2 suites that Go cannot offer (RC4, DHE, anonymous, EXPORT, CAMELLIA, ARIA, CCM and more) when full cipher probing is enabled.
 - Detects TLS 1.0 to 1.2 even when the endpoint shares no cipher suite with Go, using a raw ClientHello version probe.
 - Reports negotiated key exchange group, ALPN protocol and certificate key/signature metadata.
+- Checks a scan against the Mozilla Server Side TLS guidelines 6.0 with `--policy mozilla-modern` and `--policy mozilla-intermediate`.
 - Scans SMTP, IMAP, POP3, FTP (AUTH TLS) and PostgreSQL servers that upgrade to TLS (`--starttls smtp|imap|pop3|ftp|postgres`), probes included.
 - Enumerates the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids, with `--enum-groups`, confirms `X25519MLKEM768` with a complete handshake, reports whether the server prefers a post-quantum group over classical ones, and fails CI with `--require-pq` (none offered) or `--require-pq-preferred` (not preferred).
 - Lists the elliptic curves a TLS 1.2 server uses for ECDHE with `--enum-groups`, marks the ones under 224 bits as weak and fails CI on them with `--fail-on weak-curve`.
@@ -68,10 +69,14 @@ tlsanalyzer --targets-file targets.json --concurrency 4 --retries 2 --json
 tlsanalyzer --host example.com --require-tls 1.3 --forbid-tls 1.0,1.1 --min-cert-days 30
 tlsanalyzer --host example.com --enum-groups
 tlsanalyzer --host mail.example.com --starttls smtp
+tlsanalyzer --host ftp.example.com --starttls ftp
+tlsanalyzer --host db.example.com --starttls postgres
 tlsanalyzer --host example.com --require-pq
 tlsanalyzer --host example.com --require-pq-preferred
+tlsanalyzer --host example.com --fail-on weak-curve
 tlsanalyzer --host example.com --force-ciphers --json > baseline.json
 tlsanalyzer --host example.com --baseline baseline.json
+tlsanalyzer compare baseline.json current.json
 tlsanalyzer --host example.com --compact
 tlsanalyzer --host example.com --cert --output example.pem
 tlsanalyzer --host 203.0.113.10 --sni example.com
@@ -86,7 +91,7 @@ Exit codes are stable for CI: `0` means success, `1` means input/runtime/report 
 - [User manual](docs/user-manual.md): installation, flags, examples, output formats and operational notes.
 - [JSON schema v1](docs/json-schema-v1.md): machine-readable output contract.
 - [Compatibility policy](docs/compatibility-policy.md): preview stability promises for CLI, JSON, policy and release behavior.
-- [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing and TLS 1.3 key exchange group enumeration.
+- [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing, TLS 1.3 key exchange group enumeration and TLS 1.2 ECDHE curve enumeration.
 - [Sample Markdown report](docs/example-report.md): example of the generated report format.
 - [Output examples](docs/output-examples.md): small console, JSON, Markdown and CI snippets with evidence semantics.
 - [Validation matrix](docs/validation-matrix.md): manual real-world smoke checks for release confidence.
@@ -161,6 +166,7 @@ The scanner is suitable for controlled operational checks and CI policy gates, b
 - `--policy mozilla-modern` and `--policy mozilla-intermediate` check a scan against the Mozilla Server Side TLS guidelines 6.0 (protocol versions, TLS 1.2 cipher list, certificate key and lifespan). They are separate from `modern`.
 - `--policy modern` is intentionally conservative: invalid, skipped or unavailable certificate validation fails certificate policy checks, and unclassified cipher suites fail weak-cipher checks.
 - Custom policy gates can require or forbid TLS versions and ALPN protocols, enforce minimum certificate key size and require a minimum certificate validity window.
+- Key exchange groups carry an `evidence` label (`hello-retry-request`, `handshake`, `handshake-failed`, `server-key-exchange`), and incomplete evidence fails the gates that depend on it instead of passing silently.
 - The project remains dependency-free at runtime and uses only the Go standard library.
 
 ## Release Process
@@ -174,11 +180,12 @@ git push origin vX.Y.Z
 
 Release checklist:
 
-1. Update `VERSION`, `build/build.go` and `CHANGELOG.md`.
+1. Update `VERSION`, `build/build.go` and `CHANGELOG.md` (the `Unreleased` entries move under the new `## vX.Y.Z` heading).
 2. Run `go test ./...`, `go test -race ./...` and `go vet ./...`.
-3. Commit the release preparation changes.
-4. Create and push an annotated tag.
-5. Run `scripts/check-release-alignment.sh` to confirm `main` points at the latest release tag.
+3. Open a release pull request, wait for CI and merge it.
+4. Pull `main` and check that `cat VERSION` prints the new version. The tag must point at this commit: a tag created earlier builds the old version and finds no changelog section.
+5. Create and push an annotated tag.
+6. Run `scripts/check-release-alignment.sh` to confirm `main` points at the latest release tag.
 
 GitHub Actions builds Linux, macOS and Windows binaries for `amd64` and `arm64`, Linux `.deb` and `.rpm` packages, an SPDX SBOM, SHA256 checksums and GitHub artifact attestations. The matching `CHANGELOG.md` section is used as the GitHub release body.
 

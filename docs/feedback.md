@@ -1,6 +1,6 @@
 # Feedback and Compatibility Reports
 
-`tlsanalyzer` is preview software on the `v0.33.x` line. The most useful external feedback is
+`tlsanalyzer` is preview software on the `v0.38.x` line. The most useful external feedback is
 real-world evidence from endpoints, CI runs and package installations that the
 maintainers cannot reproduce locally.
 
