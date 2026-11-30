@@ -176,7 +176,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --min-cert-days int
         Minimum number of days before certificate expiry
   --starttls string
-        Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap or pop3
+        Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp or postgres
   --enum-groups
         Enumerate the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids
   --require-pq
@@ -544,18 +544,22 @@ Configurable policy flags are evaluated together with `--policy` and `--fail-on`
 - `--min-cert-key-bits`: fails when the certificate public key is unavailable or smaller than the configured size.
 - `--min-cert-days`: fails when certificate expiry is unavailable or closer than the configured threshold.
 
-### Mail servers with STARTTLS
+### Servers with STARTTLS
 
-SMTP, IMAP and POP3 servers usually start in plaintext and switch to TLS on request. `--starttls` runs that plaintext dialogue first, so the scan sees the TLS the server really offers:
+SMTP, IMAP, POP3, FTP and PostgreSQL servers usually start in plaintext and switch to TLS on request. `--starttls` runs that plaintext dialogue first, so the scan sees the TLS the server really offers:
 
 ```bash
 tlsanalyzer --host mail.example.com --starttls smtp
 tlsanalyzer --host mail.example.com --starttls smtp --port 587 --force-ciphers
 tlsanalyzer --host mail.example.com --starttls imap --policy mozilla-intermediate
 tlsanalyzer --host mail.example.com --starttls pop3 --enum-groups
+tlsanalyzer --host ftp.example.com --starttls ftp
+tlsanalyzer --host db.example.com --starttls postgres --policy mozilla-intermediate
 ```
 
-Without `--port`, the protocol's own port is used: 25 for `smtp`, 143 for `imap` and 110 for `pop3`. Mail submission usually listens on 587, which has to be passed explicitly. Implicit-TLS ports such as 465, 993 and 995 need no `--starttls`.
+Without `--port`, the protocol's own port is used: 25 for `smtp`, 143 for `imap`, 110 for `pop3`, 21 for `ftp` and 5432 for `postgres`. Mail submission usually listens on 587, which has to be passed explicitly. Implicit-TLS ports such as 465, 993, 995 and 990 need no `--starttls`.
+
+The dialogues are the plaintext part of each protocol and nothing more: SMTP `EHLO` and `STARTTLS`; IMAP `CAPABILITY` and `STARTTLS`; POP3 `STLS`; FTP `AUTH TLS`, answered with `234` (explicit FTPS, RFC 4217, on the control connection only); PostgreSQL the `SSLRequest` message, answered with `S` (a server that answers `N` has TLS switched off). No login, no startup message and no query is sent.
 
 Every connection of the scan starts with the dialogue, the raw probes and the group enumeration included, so `--force-ciphers` and `--enum-groups` work as on a web server. The dialogue stops as soon as the server agrees to start TLS; no authentication is attempted and no mail is sent. SMTP announces itself as `tlsanalyzer.invalid` in `EHLO`.
 
