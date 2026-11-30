@@ -33,13 +33,19 @@ type TLSScanResult struct {
 	// (Preference*), set with the group enumeration when a post-quantum group
 	// was found.
 	KeyExchangeGroupPreference string
-	ALPNProtocol               string
-	CipherDiscovery            string
-	NegotiatedCipherSuite      string
-	CipherSuites               []string
-	CipherSuitesObserved       bool
-	CipherProbeDurationMillis  int64
-	CipherProbeResults         []CipherProbeStatus
+	// DHParameters is the Diffie-Hellman prime the server announces for its
+	// DHE cipher suites on this TLS 1.0-1.2 version. It is only filled when
+	// group enumeration was requested and the server offers a DHE suite;
+	// DHParametersIncomplete reports that the probe could not tell.
+	DHParameters              *DHParametersResult
+	DHParametersIncomplete    bool
+	ALPNProtocol              string
+	CipherDiscovery           string
+	NegotiatedCipherSuite     string
+	CipherSuites              []string
+	CipherSuitesObserved      bool
+	CipherProbeDurationMillis int64
+	CipherProbeResults        []CipherProbeStatus
 	// CipherEvidenceIncomplete reports that cipher probing could not classify
 	// every suite, so CipherSuites may be missing supported suites.
 	CipherEvidenceIncomplete bool

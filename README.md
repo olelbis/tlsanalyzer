@@ -34,6 +34,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Scans SMTP, IMAP, POP3, FTP (AUTH TLS) and PostgreSQL servers that upgrade to TLS (`--starttls smtp|imap|pop3|ftp|postgres`), probes included.
 - Enumerates the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids, with `--enum-groups`, confirms `X25519MLKEM768` with a complete handshake, reports whether the server prefers a post-quantum group over classical ones, and fails CI with `--require-pq` (none offered) or `--require-pq-preferred` (not preferred).
 - Lists the elliptic curves a TLS 1.2 server uses for ECDHE with `--enum-groups`, marks the ones under 224 bits as weak and fails CI on them with `--fail-on weak-curve`.
+- Reads the size of the Diffie-Hellman prime a TLS 1.0 to 1.2 server uses for DHE suites with `--enum-groups`, marks primes under 2048 bits as weak (Logjam) and fails CI on them with `--fail-on weak-dh`.
 - Compares a scan with a report recorded earlier and fails on security regressions with `--baseline`, or compares two saved reports without scanning with `tlsanalyzer compare`.
 - Keeps TLS support separate from certificate validation status.
 - Supports explicit SNI/certificate name overrides for IP and load balancer scans.
@@ -74,6 +75,7 @@ tlsanalyzer --host db.example.com --starttls postgres
 tlsanalyzer --host example.com --require-pq
 tlsanalyzer --host example.com --require-pq-preferred
 tlsanalyzer --host example.com --fail-on weak-curve
+tlsanalyzer --host example.com --fail-on weak-dh
 tlsanalyzer --host example.com --force-ciphers --json > baseline.json
 tlsanalyzer --host example.com --baseline baseline.json
 tlsanalyzer compare baseline.json current.json
@@ -91,7 +93,7 @@ Exit codes are stable for CI: `0` means success, `1` means input/runtime/report 
 - [User manual](docs/user-manual.md): installation, flags, examples, output formats and operational notes.
 - [JSON schema v1](docs/json-schema-v1.md): machine-readable output contract.
 - [Compatibility policy](docs/compatibility-policy.md): preview stability promises for CLI, JSON, policy and release behavior.
-- [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing, TLS 1.3 key exchange group enumeration and TLS 1.2 ECDHE curve enumeration.
+- [TLS probe Go package](docs/tlsprobe-package.md): preview API for raw TLS 1.0 to 1.3 cipher probing, TLS 1.3 key exchange group enumeration, TLS 1.2 ECDHE curve enumeration and Diffie-Hellman prime sizes.
 - [Sample Markdown report](docs/example-report.md): example of the generated report format.
 - [Output examples](docs/output-examples.md): small console, JSON, Markdown and CI snippets with evidence semantics.
 - [Validation matrix](docs/validation-matrix.md): manual real-world smoke checks for release confidence.
@@ -129,7 +131,7 @@ opts.StartTLS = starttls.SMTP
 opts.Port = "587"
 opts.EnumGroups = true
 opts.PolicyConfig = policy.Config{
-	FailOn:             []string{policy.CheckWeakCurve},
+	FailOn:             []string{policy.CheckWeakCurve, policy.CheckWeakDH},
 	RequirePostQuantum: true,
 }
 
@@ -157,9 +159,9 @@ if !result.Policy.Passed {
 }
 ```
 
-Each `scan.TLSScanResult` also has `KeyExchangeGroupPreference` (`post-quantum`, `classical`, `client-order` or `inconclusive`, empty when no post-quantum group was found) and `KeyExchangeGroupsIncomplete`. `result.Policy` holds the evaluated gates, baseline regressions included (check name `baseline`) and `Notes` for what changed without failing. The JSON and console output are produced from the same results by the `output` package.
+Each `scan.TLSScanResult` also has `KeyExchangeGroupPreference` (`post-quantum`, `classical`, `client-order` or `inconclusive`, empty when no post-quantum group was found), `KeyExchangeGroupsIncomplete` and, on TLS 1.0 to 1.2, `DHParameters` (the size of the Diffie-Hellman prime of the DHE suites, nil when the server offers none) with `DHParametersIncomplete`. `result.Policy` holds the evaluated gates, baseline regressions included (check name `baseline`) and `Notes` for what changed without failing. The JSON and console output are produced from the same results by the `output` package.
 
-The `tlsprobe` package exposes the raw probes used by the scanner. `ProbeTLS13CipherSuites` and `ProbeLegacyCipherSuite` cover cipher suites on TLS 1.3 and on TLS 1.0 to 1.2, and `EnumerateTLS13Groups` and `EnumerateTLS12Curves` find the key exchange groups and ECDHE curves a server accepts:
+The `tlsprobe` package exposes the raw probes used by the scanner. `ProbeTLS13CipherSuites` and `ProbeLegacyCipherSuite` cover cipher suites on TLS 1.3 and on TLS 1.0 to 1.2, and `EnumerateTLS13Groups`, `EnumerateTLS12Curves` and `SelectDHParameters` find the key exchange groups, ECDHE curves and Diffie-Hellman prime a server uses:
 
 ```go
 probe := tlsprobe.Options{
@@ -173,6 +175,11 @@ results, err := tlsprobe.ProbeTLS13CipherSuites(ctx, probe, tlsprobe.SupportedTL
 groups, err := tlsprobe.EnumerateTLS13Groups(ctx, probe, tlsprobe.KeyExchangeGroupIDs())
 for _, group := range groups.Supported {
 	fmt.Println(group.Name, group.PostQuantum)
+}
+
+dh := tlsprobe.SelectDHParameters(ctx, probe, tls.VersionTLS12)
+if dh.Status == tlsprobe.StatusSupported {
+	fmt.Println(dh.DHPrimeBits, dh.DHPrimeBits < tlsprobe.WeakDHBits)
 }
 ```
 
@@ -207,7 +214,7 @@ The scanner is suitable for controlled operational checks and CI policy gates, b
 - TLS 1.3 cipher suites are raw-probed with minimal ClientHello handshakes when cipher probing is enabled, with per-cipher report evidence and observed-handshake fallback for inconclusive raw probes.
 - TLS 1.0 to 1.2 cipher probing combines full handshakes for the suites Go implements with ClientHello-only raw probes for a catalog of legacy suites Go cannot offer. PSK, SRP, Kerberos, GOST and static DH/ECDH suites are not probed.
 - Raw probe reports include ClientHello-only evidence level, selected key share group, HelloRetryRequest retry metadata and TLS alert codes when available.
-- The raw probes (TLS 1.0 to 1.3 cipher suites, TLS 1.3 key exchange groups and TLS 1.2 ECDHE curves) are available as the preview `tlsprobe` package inside this module.
+- The raw probes (TLS 1.0 to 1.3 cipher suites, TLS 1.3 key exchange groups, TLS 1.2 ECDHE curves and the Diffie-Hellman prime of DHE suites) are available as the preview `tlsprobe` package inside this module.
 - `--policy mozilla-modern` and `--policy mozilla-intermediate` check a scan against the Mozilla Server Side TLS guidelines 6.0 (protocol versions, TLS 1.2 cipher list, certificate key and lifespan). They are separate from `modern`.
 - `--policy modern` is intentionally conservative: invalid, skipped or unavailable certificate validation fails certificate policy checks, and unclassified cipher suites fail weak-cipher checks.
 - Custom policy gates can require or forbid TLS versions and ALPN protocols, enforce minimum certificate key size and require a minimum certificate validity window.

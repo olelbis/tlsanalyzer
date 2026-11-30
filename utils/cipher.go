@@ -150,8 +150,9 @@ var cipherKeyExchangePrefixes = []struct {
 //     keys, RC4, RC2, DES, 3DES and IDEA (64-bit blocks), MD5 MACs;
 //   - weak: static RSA key exchange or DSS certificates combined with CBC,
 //     and truncated-tag CCM_8;
-//   - acceptable: forward-secret CBC, and every DHE suite, because the probe
-//     does not see the Diffie-Hellman group the server would use;
+//   - acceptable: forward-secret CBC, and every DHE suite, because the name
+//     does not tell the Diffie-Hellman group the server would use; its size is
+//     measured separately with the Diffie-Hellman probe (weak-dh);
 //   - secure / modern: static RSA or ECDHE with an AEAD cipher, following the
 //     labels already used in CipherSeverityByName.
 func cipherSeverityFromName(name string) CipherSeverity {

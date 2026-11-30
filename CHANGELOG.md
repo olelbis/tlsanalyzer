@@ -4,6 +4,18 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+### Added
+
+- `--enum-groups` now also reads the size of the finite-field Diffie-Hellman prime a TLS 1.0 to 1.2 server uses for DHE cipher suites. One extra ClientHello per supported version offers every DHE suite (EXPORT suites excluded), reads dh_p from the ServerKeyExchange and drops the connection; no key exchange is completed. The console prints `Diffie-Hellman Parameters`, the Markdown report lists it, and the JSON result has `dh_parameters` (`bits`, `weak`, `cipher_suite`, `evidence`) and, when the probe could not tell, `dh_parameters_incomplete`. Primes under 2048 bits are weak (Logjam).
+- `--fail-on weak-dh` (policy check `weak-dh`) fails the run when a TLS 1.0 to 1.2 server uses a prime under 2048 bits, or when the probe went unanswered and none was ruled out. It enables the probe by itself; a server that offers no DHE suite passes.
+- `--baseline` and `compare` fail when a weak Diffie-Hellman prime appears that the baseline did not have, and note a prime that grew or shrank or DHE suites that appeared or disappeared. A baseline recorded without `--enum-groups` is not compared for this.
+- `tlsprobe` exports `SelectDHParameters`, `DHECipherSuites`, `WeakDHBits` and `Result.DHPrimeBits`; `scan` exports `ProbeDHParameters` and `DHParametersResult`.
+- `scripts/badssl-cases.tsv` has `--fail-on weak-dh` cases for the badssl `dh480`, `dh512`, `dh1024` and `dh2048` endpoints.
+
+### Changed
+
+- `--enum-groups` help text and the Go package documentation of `analyzer` and `tlsprobe` describe what the flag enumerates today (TLS 1.3 groups, TLS 1.2 ECDHE curves, Diffie-Hellman prime size) and the newer `analyzer.Options` fields; the `analyzer` and `tlsprobe` packages have runnable examples for them.
+
 ## v0.38.0 - 2026-11-30
 
 ### Added

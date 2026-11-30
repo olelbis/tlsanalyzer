@@ -184,6 +184,14 @@ func Run(opts Options, hooks Hooks) (Result, error) {
 			result.Warnings = append(result.Warnings, groups.Warnings...)
 		}
 
+		if probeGroups && version <= tls.VersionTLS12 {
+			dh := scan.ProbeDHParameters(scanOptions, version)
+			result.DHParameters = dh.Parameters
+			result.DHParametersIncomplete = dh.Incomplete
+			result.HandshakeAttempts += dh.Connections
+			result.Warnings = append(result.Warnings, dh.Warnings...)
+		}
+
 		if hooks.Supported != nil {
 			if err := hooks.Supported(result, negotiatedCipher); err != nil {
 				return Result{Results: results}, &HookError{

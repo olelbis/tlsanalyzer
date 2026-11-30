@@ -61,7 +61,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clea
   </a>
   <a class="doc-card" href="tlsprobe-package.html">
     <span>TLS probe package</span>
-    Preview Go API for ClientHello-only cipher evidence, TLS 1.3 group and TLS 1.2 curve enumeration.
+    Preview Go API for ClientHello-only cipher evidence, TLS 1.3 group and TLS 1.2 curve enumeration, Diffie-Hellman prime sizes.
   </a>
   <a class="doc-card" href="example-report.html">
     <span>Sample report</span>
@@ -98,7 +98,7 @@ docker run --rm ghcr.io/olelbis/tlsanalyzer:v0.38.0 --host example.com --no-clea
 | TLS 1.3 raw probes | ClientHello-only ServerHello evidence with selected key share group, HelloRetryRequest and alert metadata. |
 | Legacy raw probes | TLS 1.0 to 1.2 version and cipher suite detection for suites Go cannot offer (RC4, DHE, anonymous, EXPORT and more). |
 | STARTTLS services | SMTP, IMAP, POP3, FTP and PostgreSQL with `--starttls`, including raw probes and group enumeration. |
-| Key exchange groups | TLS 1.3 groups the server accepts, post-quantum hybrids marked, with `--enum-groups` (TLS 1.3 groups and TLS 1.2 ECDHE curves, weak curves flagged by `--fail-on weak-curve`), hybrid handshake confirmation, server group preference and the `--require-pq` and `--require-pq-preferred` gates. |
+| Key exchange groups | TLS 1.3 groups the server accepts, post-quantum hybrids marked, with `--enum-groups` (TLS 1.3 groups and TLS 1.2 ECDHE curves, weak curves flagged by `--fail-on weak-curve`, Diffie-Hellman prime sizes of DHE suites flagged by `--fail-on weak-dh`), hybrid handshake confirmation, server group preference and the `--require-pq` and `--require-pq-preferred` gates. |
 | Regression checks | `--baseline` compares a scan with an earlier JSON report and fails only on security regressions; `tlsanalyzer compare` does the same for two saved reports without scanning. |
 | Certificates | Trust status, issuer, subject, SANs, expiry, public key and signature details. |
 | CI policy | Exit codes, the `modern` and Mozilla Server Side TLS presets, SARIF output and JUnit XML output. |

@@ -54,6 +54,15 @@ dh480|dh480.badssl.com|443|--min-version 1.0 --policy modern|3|yes|DH 480 bit: v
 dh512|dh512.badssl.com|443|--min-version 1.0 --policy modern|3|yes|DH 512 bit. Come dh480.
 dh1024|dh1024.badssl.com|443|--min-version 1.0 --policy modern|3|yes|DH 1024 bit. Come dh480.
 
+# --- Dimensione del primo Diffie-Hellman (--fail-on weak-dh) ------------------
+# Il probe DHE legge dh_p dal ServerKeyExchange: un primo sotto i 2048 bit fa
+# uscire 3, uno da 2048 bit passa. Nessun certificato serve, quindi funzionano
+# anche sugli endpoint che crypto/tls non sa negoziare.
+dh480-weak-dh|dh480.badssl.com|443|--min-version 1.0 --fail-on weak-dh|3|yes|Primo DH da 480 bit: weak-dh deve scattare.
+dh512-weak-dh|dh512.badssl.com|443|--min-version 1.0 --fail-on weak-dh|3|yes|Primo DH da 512 bit: weak-dh deve scattare.
+dh1024-weak-dh|dh1024.badssl.com|443|--min-version 1.0 --fail-on weak-dh|3|yes|Primo DH da 1024 bit (Logjam): weak-dh deve scattare.
+dh2048-weak-dh|dh2048.badssl.com|443|--min-version 1.0 --fail-on weak-dh|0|no|Primo DH da 2048 bit: weak-dh deve passare. Osservativo finche non verificato.
+
 # --- Scadenza certificato -----------------------------------------------------
 mincertdays|badssl.com|443|--min-version 1.2 --min-cert-days 3650|3|yes|Soglia irrealistica: verifica che il gate sulla validita residua scatti.
 

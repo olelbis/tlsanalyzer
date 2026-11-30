@@ -161,12 +161,23 @@ func appendCipherProbeResultsMarkdown(sb *strings.Builder, result scan.TLSScanRe
 func writeMarkdownKeyExchangeGroups(sb *strings.Builder, results []scan.TLSScanResult) {
 	header := false
 	for _, r := range results {
+		if r.Supported && (r.DHParameters != nil || r.DHParametersIncomplete) {
+			if !header {
+				writeMarkdownKeyExchangeHeader(sb)
+				header = true
+			}
+			if r.DHParameters != nil {
+				sb.WriteString(fmt.Sprintf("- **%s Diffie-Hellman**: %s\n", r.Version, scan.FormatDHParameters(r.DHParameters)))
+			}
+			if r.DHParametersIncomplete {
+				sb.WriteString(fmt.Sprintf("- **%s Diffie-Hellman**: evidence incomplete: the server may offer DHE suites that were not measured\n", r.Version))
+			}
+		}
 		if !r.Supported || (len(r.KeyExchangeGroups) == 0 && !r.KeyExchangeGroupsIncomplete) {
 			continue
 		}
 		if !header {
-			sb.WriteString("\n## Key Exchange Groups\n\n")
-			sb.WriteString("TLS 1.3 groups are enumerated with ClientHello-only HelloRetryRequest probes (X25519MLKEM768 is also confirmed with a complete handshake); TLS 1.2 ECDHE curves are read from the ServerKeyExchange of ClientHello-only probes.\n\n")
+			writeMarkdownKeyExchangeHeader(sb)
 			header = true
 		}
 		sb.WriteString(fmt.Sprintf("- **%s**: %s", r.Version, emptyDash(scan.FormatKeyExchangeGroups(r.KeyExchangeGroups))))
@@ -178,6 +189,11 @@ func writeMarkdownKeyExchangeGroups(sb *strings.Builder, results []scan.TLSScanR
 		}
 		sb.WriteString("\n")
 	}
+}
+
+func writeMarkdownKeyExchangeHeader(sb *strings.Builder) {
+	sb.WriteString("\n## Key Exchange Groups\n\n")
+	sb.WriteString("TLS 1.3 groups are enumerated with ClientHello-only HelloRetryRequest probes (X25519MLKEM768 is also confirmed with a complete handshake); TLS 1.2 ECDHE curves and the size of Diffie-Hellman primes (TLS 1.0 to 1.2) are read from the ServerKeyExchange of ClientHello-only probes.\n\n")
 }
 
 func PrintScanSummary(w io.Writer, results []scan.TLSScanResult) {
@@ -519,6 +535,12 @@ func PrintTLSPosture(w io.Writer, result scan.TLSScanResult) {
 	}
 	if result.KeyExchangeGroupsIncomplete {
 		fmt.Fprintln(w, "   ⚠️  Key exchange group evidence is incomplete: the list may be missing groups or curves")
+	}
+	if result.DHParameters != nil {
+		fmt.Fprintf(w, "   Diffie-Hellman Parameters: %s\n", scan.FormatDHParameters(result.DHParameters))
+	}
+	if result.DHParametersIncomplete {
+		fmt.Fprintln(w, "   ⚠️  Diffie-Hellman evidence is incomplete: the server may offer DHE suites that were not measured")
 	}
 	if result.ALPNProtocol != "" {
 		fmt.Fprintf(w, "   ALPN: %s\n", result.ALPNProtocol)
