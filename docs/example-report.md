@@ -31,7 +31,7 @@
 
 ## Key Exchange Groups
 
-TLS 1.3 groups are enumerated with ClientHello-only HelloRetryRequest probes (X25519MLKEM768 is also confirmed with a complete handshake); TLS 1.2 ECDHE curves are read from the ServerKeyExchange of ClientHello-only probes.
+TLS 1.3 groups are enumerated with ClientHello-only HelloRetryRequest probes (X25519MLKEM768 is also confirmed with a complete handshake); TLS 1.2 ECDHE curves and the size of Diffie-Hellman primes (TLS 1.0 to 1.2) are read from the ServerKeyExchange of ClientHello-only probes.
 
 - **TLS 1.2**: X25519, P-256, P-384
 - **TLS 1.3**: X25519MLKEM768 (post-quantum), X25519, P-256; preference: post-quantum first (server preference)

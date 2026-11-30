@@ -54,6 +54,18 @@ ECDHE, read from its ServerKeyExchange; curves under 224 bits are marked weak:
    Accepted ECDHE Curves: X25519, P-256, P-384, sect163k1 (weak)
 ```
 
+With `--enum-groups` a supported TLS 1.0, 1.1 or 1.2 result also reports the size
+of the Diffie-Hellman prime the server uses for its DHE cipher suites, read from
+its ServerKeyExchange; primes under 2048 bits are marked weak:
+
+```text
+   Diffie-Hellman Parameters: 1024-bit prime (weak, below 2048 bits) with TLS_DHE_RSA_WITH_AES_128_CBC_SHA
+```
+
+In the JSON report the same result has `"dh_parameters": {"bits": 1024, "weak": true, "cipher_suite": "TLS_DHE_RSA_WITH_AES_128_CBC_SHA", "evidence": "server-key-exchange"}`.
+A server that offers no DHE suite has no such line, and `dh_parameters_incomplete`
+means the probe could not tell.
+
 With `--starttls` the scan first upgrades every connection, and the JSON report
 records the protocol in a top-level `starttls` field:
 
@@ -135,6 +147,8 @@ Important fields:
 | `key_exchange_groups` | Groups the server accepts on TLS 1.3, or ECDHE curves on TLS 1.2 (`name`, `id`, `post_quantum`, `evidence`, and `bits` and `weak` for curves), only with `--enum-groups`. |
 | `key_exchange_group_preference` | `post-quantum`, `classical`, `client-order` or `inconclusive`; omitted when no post-quantum group was found. |
 | `key_exchange_groups_incomplete` | `true` when the group list may be missing groups. |
+| `dh_parameters` | Size (`bits`), `weak` flag and `cipher_suite` of the Diffie-Hellman prime of the DHE suites on TLS 1.0 to 1.2, only with `--enum-groups`. |
+| `dh_parameters_incomplete` | `true` when the Diffie-Hellman probe could not tell whether the server offers DHE suites. |
 | `certificate_validation_status` | Certificate trust status, separate from protocol support. |
 
 ## Markdown

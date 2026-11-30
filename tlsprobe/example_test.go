@@ -2,6 +2,7 @@ package tlsprobe_test
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"time"
@@ -48,6 +49,40 @@ func ExampleProbeTLS13CipherSuite() {
 	// Output:
 	// alert
 	// fatal/handshake_failure
+}
+
+func ExampleSelectDHParameters() {
+	address, closeServer := localAlertServer()
+	defer closeServer()
+
+	// A server without DHE suites refuses the probe with an alert. A server
+	// that offers one answers StatusSupported and DHPrimeBits holds the size
+	// of its prime.
+	result := tlsprobe.SelectDHParameters(context.Background(), tlsprobe.Options{
+		Address: address,
+		Timeout: time.Second,
+	}, tls.VersionTLS12)
+
+	fmt.Println(result.Status, result.DHPrimeBits, tlsprobe.WeakDHBits)
+	// Output: alert 0 2048
+}
+
+func ExampleEnumerateTLS13Groups() {
+	address, closeServer := localAlertServer()
+	defer closeServer()
+
+	enumeration, err := tlsprobe.EnumerateTLS13Groups(context.Background(), tlsprobe.Options{
+		Address: address,
+		Timeout: time.Second,
+	}, tlsprobe.KeyExchangeGroupIDs())
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	// The server refuses every group with handshake_failure: none accepted.
+	fmt.Println(len(enumeration.Supported), enumeration.Complete)
+	// Output: 0 true
 }
 
 func localAlertServer() (string, func()) {

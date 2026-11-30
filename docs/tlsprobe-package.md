@@ -95,6 +95,9 @@ Public entry points:
 - `LookupECDHECurve`
 - `EnumerateTLS12Curves`
 - `SelectTLS12Curve`
+- `SelectDHParameters`
+- `DHECipherSuites`
+- `WeakDHBits`
 - `ProbeLegacyCipherSuite`
 - `ProbeLegacyCipherSuites`
 - `Summarize`
@@ -115,6 +118,7 @@ detail and may change while the package remains under `v0.x`.
 - `SelectedGroup` and `SelectedGroupName` when ServerHello or HelloRetryRequest exposes a key share group.
 - `HelloRetryRequest` and `HelloRetryRequestRetried` when the server asks the probe to retry with another group.
 - `Alert`, `AlertLevel` and `AlertDescription` when the server returns a TLS alert.
+- `DHPrimeBits` when `SelectDHParameters` read a Diffie-Hellman prime.
 - `ErrorCode` for stable machine-readable diagnostics when `Error` is populated.
 
 `Options.DialContext` can be set by embedded callers that need custom network
@@ -218,6 +222,32 @@ ServerKeyExchange are not classified, so the enumeration ends with those curves
 in `Unresolved`. Only the curves used for the certificate the server selects
 are seen.
 
+## Diffie-Hellman Parameters
+
+`SelectDHParameters` finds the size of the finite-field Diffie-Hellman prime a
+TLS 1.0, 1.1 or 1.2 server uses for DHE cipher suites:
+
+```go
+result := tlsprobe.SelectDHParameters(ctx, opts, tls.VersionTLS12)
+if result.Status == tlsprobe.StatusSupported {
+	fmt.Println(result.DHPrimeBits, result.Name, result.DHPrimeBits < tlsprobe.WeakDHBits)
+}
+```
+
+The ClientHello offers every DHE suite of the catalog for the version
+(`DHECipherSuites`, EXPORT suites excluded). The server selects one and
+announces `dh_p`, `dh_g` and `dh_Ys` in its ServerKeyExchange (RFC 5246
+section 7.4.3); the probe reads the size of `dh_p`, in `Result.DHPrimeBits`,
+and drops the connection. On `StatusSupported`, `Result.CipherSuite` is the suite
+the server chose. A `handshake_failure` alert (`StatusAlert`) or a closed
+connection means the server offers no DHE suite on that version; a ServerHello
+on another version or with a suite that was not offered is `StatusRejected`.
+`WeakDHBits` (2048) is the size below which the scanner reports a prime as
+weak. A ServerKeyExchange that is not a DHE exchange is
+`server_key_exchange_malformed`. One call is one connection: callers that want
+to survive a lossy network repeat it, as `tlsanalyzer` does twice before it
+reports the evidence as incomplete.
+
 ## Status Values
 
 | Status | Meaning |
@@ -239,7 +269,7 @@ are seen.
 ## Current Limits
 
 - TLS 1.0 to 1.3; no SSLv2 or SSLv3.
-- The TLS 1.0 to 1.2 cipher probes stop at ServerHello. Only `EnumerateTLS12Curves` reads the ServerKeyExchange, and it reads the curve, not the DHE parameter size.
+- The TLS 1.0 to 1.2 cipher probes stop at ServerHello. Only `EnumerateTLS12Curves` (the curve) and `SelectDHParameters` (the size of the DHE prime) read the ServerKeyExchange; the prime itself and the generator are not returned, so shared well-known primes are not recognised.
 - ClientHello-only evidence; no full TLS handshake completion.
 - Supported key share groups are configurable. Defaults are X25519, P-256, P-384 and P-521.
 - Fragmented handshake records are reassembled for ServerHello parsing, but this is still a focused probe rather than a complete TLS parser.

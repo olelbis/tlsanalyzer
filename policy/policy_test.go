@@ -585,3 +585,49 @@ func TestEvaluateWeakCurve(t *testing.T) {
 		t.Fatalf("Failures = %+v, want TLS 1.3 to be ignored", result.Failures)
 	}
 }
+
+func TestEvaluateWeakDH(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	config := Config{FailOn: []string{CheckWeakDH}}
+	result := func(version string, id uint16, supported bool, dh *scan.DHParametersResult, incomplete bool) scan.TLSScanResult {
+		return scan.TLSScanResult{Version: version, VersionID: id, Supported: supported, DHParameters: dh, DHParametersIncomplete: incomplete}
+	}
+	weak := &scan.DHParametersResult{Bits: 1024, Weak: true, CipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA"}
+	strong := &scan.DHParametersResult{Bits: 2048, CipherSuite: "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256"}
+
+	if err := ValidateConfig(config); err != nil {
+		t.Fatalf("ValidateConfig() error = %v, want weak-dh to be a known check", err)
+	}
+	if !RequiresGroupProbe(config) {
+		t.Fatal("RequiresGroupProbe() = false for weak-dh")
+	}
+
+	got := Evaluate([]scan.TLSScanResult{result("TLS 1.2", tls.VersionTLS12, true, weak, false)}, config, now)
+	if got.Passed || len(got.Failures) != 1 || got.Failures[0].Check != CheckWeakDH || !strings.Contains(got.Failures[0].Message, "1024-bit Diffie-Hellman prime for TLS_DHE_RSA_WITH_AES_128_CBC_SHA") {
+		t.Fatalf("result = %+v, want a weak-dh failure naming the prime and the suite", got)
+	}
+	// TLS 1.0 and 1.1 are judged as well.
+	if got := Evaluate([]scan.TLSScanResult{result("TLS 1.0", tls.VersionTLS10, true, weak, false)}, config, now); got.Passed {
+		t.Fatal("a weak prime on TLS 1.0 passed")
+	}
+	if got := Evaluate([]scan.TLSScanResult{result("TLS 1.2", tls.VersionTLS12, true, strong, false)}, config, now); !got.Passed {
+		t.Fatalf("Failures = %+v, want a pass for a 2048-bit prime", got.Failures)
+	}
+	if got := Evaluate([]scan.TLSScanResult{result("TLS 1.2", tls.VersionTLS12, true, nil, false)}, config, now); !got.Passed {
+		t.Fatalf("Failures = %+v, want a pass for a server without DHE suites", got.Failures)
+	}
+	got = Evaluate([]scan.TLSScanResult{result("TLS 1.2", tls.VersionTLS12, true, nil, true)}, config, now)
+	if got.Passed || !strings.Contains(got.Failures[0].Message, "Diffie-Hellman evidence is incomplete") {
+		t.Fatalf("result = %+v, want incomplete evidence to fail", got)
+	}
+	// A version that is not supported has nothing to judge, and TLS 1.3 has no
+	// finite-field Diffie-Hellman prime.
+	for _, r := range []scan.TLSScanResult{
+		result("TLS 1.1", tls.VersionTLS11, false, weak, true),
+		result("TLS 1.3", tls.VersionTLS13, true, weak, true),
+	} {
+		if got := Evaluate([]scan.TLSScanResult{r}, config, now); !got.Passed {
+			t.Fatalf("%s: Failures = %+v, want it to be ignored", r.Version, got.Failures)
+		}
+	}
+}

@@ -50,14 +50,15 @@ func NeedsCipherProbe(base *Report) bool {
 	return false
 }
 
-// NeedsGroupProbe reports whether the baseline lists TLS 1.3 key exchange
-// groups, so that the current scan has to enumerate them too.
+// NeedsGroupProbe reports whether the baseline lists key exchange groups or
+// Diffie-Hellman parameters, so that the current scan has to enumerate them
+// too.
 func NeedsGroupProbe(base *Report) bool {
 	if base == nil {
 		return false
 	}
 	for _, r := range base.Results {
-		if r.Status == scan.ScanStatusSupported && len(r.KeyExchangeGroups) > 0 {
+		if r.Status == scan.ScanStatusSupported && (len(r.KeyExchangeGroups) > 0 || r.DHParameters != nil || r.DHParametersIncomplete) {
 			return true
 		}
 	}
@@ -75,7 +76,10 @@ func NeedsGroupProbe(base *Report) bool {
 // that has a shorter key. A version or certificate that could not be
 // determined on either side is never a regression; it is a note.
 func Compare(base *Report, current Report) Comparison {
-	var c comparison
+	c := comparison{
+		baselineEnumerated: enumerated(base.Results),
+		currentEnumerated:  enumerated(current.Results),
+	}
 	switch {
 	case base.StartTLS == current.StartTLS:
 	case base.StartTLS == "":
@@ -124,6 +128,21 @@ type comparison struct {
 	failures      []policy.Failure
 	notes         []string
 	cipherSkipped []string
+	// baselineEnumerated and currentEnumerated report that the report holds
+	// key exchange evidence (groups or Diffie-Hellman parameters), which
+	// shows that it was recorded with --enum-groups.
+	baselineEnumerated bool
+	currentEnumerated  bool
+	dhNoted            bool
+}
+
+func enumerated(results []output.JSONScanResult) bool {
+	for _, r := range results {
+		if r.Status == scan.ScanStatusSupported && (len(r.KeyExchangeGroups) > 0 || r.KeyExchangeGroupsIncomplete || r.DHParameters != nil || r.DHParametersIncomplete) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *comparison) fail(version, format string, args ...interface{}) {
@@ -163,7 +182,49 @@ func (c *comparison) version(b, cur output.JSONScanResult) {
 
 	c.ciphers(b, cur)
 	c.groups(b, cur)
+	c.dhParameters(b, cur)
 	c.certificate(b, cur)
+}
+
+// dhParameters compares the Diffie-Hellman prime a TLS 1.0-1.2 server
+// announces for DHE suites. A weak prime that the baseline did not have is a
+// regression; a smaller one that is still acceptable, or DHE appearing or
+// disappearing, is a note. Without enumeration evidence on both sides the
+// versions cannot be compared: an old baseline, or a scan without
+// --enum-groups, holds no Diffie-Hellman information either way.
+func (c *comparison) dhParameters(b, cur output.JSONScanResult) {
+	if cur.VersionID > tls.VersionTLS12 || !c.currentEnumerated {
+		return
+	}
+	if !c.baselineEnumerated {
+		if cur.DHParameters != nil && !c.dhNoted {
+			c.dhNoted = true
+			c.note("Diffie-Hellman parameters were not compared: the baseline holds no key exchange evidence (record it with --enum-groups)")
+		}
+		return
+	}
+
+	if cur.DHParametersIncomplete && cur.DHParameters == nil && !b.DHParametersIncomplete {
+		c.fail(cur.Version, "%s Diffie-Hellman evidence is incomplete (probes went unanswered); changes since the baseline cannot be ruled out", cur.Version)
+	}
+	if b.DHParametersIncomplete {
+		c.note("%s Diffie-Hellman evidence in the baseline is incomplete, so a weak prime reported as new may already have been used; record the baseline again", cur.Version)
+	}
+
+	before, now := b.DHParameters, cur.DHParameters
+	switch {
+	case now == nil && before != nil && !cur.DHParametersIncomplete:
+		c.note("%s no longer offers DHE suites; the baseline used a %d-bit Diffie-Hellman prime", cur.Version, before.Bits)
+	case now == nil:
+	case now.Weak && (before == nil || !before.Weak):
+		c.fail(cur.Version, "%s now uses a weak %d-bit Diffie-Hellman prime for %s; the baseline did not", cur.Version, now.Bits, now.CipherSuite)
+	case before == nil:
+		c.note("%s now offers DHE suites with a %d-bit Diffie-Hellman prime", cur.Version, now.Bits)
+	case now.Bits < before.Bits:
+		c.note("%s Diffie-Hellman prime is now %d bits; the baseline had %d", cur.Version, now.Bits, before.Bits)
+	case now.Bits > before.Bits:
+		c.note("%s Diffie-Hellman prime is now %d bits; the baseline had %d (improvement)", cur.Version, now.Bits, before.Bits)
+	}
 }
 
 func (c *comparison) groups(b, cur output.JSONScanResult) {

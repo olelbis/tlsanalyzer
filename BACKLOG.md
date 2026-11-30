@@ -6,7 +6,9 @@ This backlog is ordered by implementation priority. The goal is to keep `tlsanal
 
 The feature backlog from P1 through P31.1 is complete and feature work has resumed. Done since `v0.31.x`: raw probing of TLS 1.0 to 1.2 versions and cipher suites (`v0.32.0`), baseline comparison with `--baseline` and TLS 1.3 key exchange group and post-quantum enumeration with `--enum-groups` and `--require-pq` (`v0.33.0`), the `mozilla-modern` and `mozilla-intermediate` policy presets (`v0.34.0`), and STARTTLS for SMTP, IMAP and POP3 with `--starttls` (`v0.35.0`), and handshake confirmation of `X25519MLKEM768`, server group preference and `--require-pq-preferred` (`v0.36.0`), and TLS 1.2 ECDHE curve enumeration with `--enum-groups` and `--fail-on weak-curve` (`v0.37.0`), a `starttls` field in the JSON report, the `compare` subcommand for saved reports, and STARTTLS for FTP and PostgreSQL (`v0.38.0`).
 
-Next: STARTTLS for XMPP and LDAP. Smaller ideas: reading the rest of the handshake for DH parameter sizes.
+Done after `v0.38.0` (next release): the size of the Diffie-Hellman prime of DHE suites, with `--enum-groups` and `--fail-on weak-dh`.
+
+Next: STARTTLS for XMPP and LDAP. Smaller ideas: recognising well-known shared primes (the Logjam primes) by value, and reading the ServerKeyExchange signature algorithm.
 
 Feedback intake is prepared with issue templates and documentation for endpoint compatibility reports, policy feedback, JSON automation issues and release-verification problems.
 

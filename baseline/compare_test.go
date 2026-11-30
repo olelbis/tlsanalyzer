@@ -461,3 +461,67 @@ func TestCompareStartTLSMismatch(t *testing.T) {
 		})
 	}
 }
+
+func tls12DH(parameters *output.JSONDHParameters, incomplete bool, groups ...output.JSONKeyExchangeGroup) *Report {
+	r := version(tls.VersionTLS12, "TLS 1.2", "supported", nil, cert("2027-01-01T00:00:00Z", "RSA", 2048))
+	r.KeyExchangeGroups = groups
+	r.DHParameters = parameters
+	r.DHParametersIncomplete = incomplete
+	return report(r)
+}
+
+func dhBits(bits int) *output.JSONDHParameters {
+	return &output.JSONDHParameters{Bits: bits, Weak: bits < scan.WeakDHBits, CipherSuite: "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256", Evidence: scan.DHEvidenceServerKeyExchange}
+}
+
+func TestNeedsGroupProbeForDHParameters(t *testing.T) {
+	if !NeedsGroupProbe(tls12DH(dhBits(2048), false)) || !NeedsGroupProbe(tls12DH(nil, true)) {
+		t.Fatal("NeedsGroupProbe() = false for a baseline with Diffie-Hellman evidence")
+	}
+	if NeedsGroupProbe(tls12DH(nil, false)) {
+		t.Fatal("NeedsGroupProbe() = true for a baseline without any key exchange evidence")
+	}
+}
+
+func TestCompareDHParameters(t *testing.T) {
+	tests := []struct {
+		name         string
+		base, cur    *Report
+		wantFailure  string
+		wantNote     string
+		wantNoOutput bool
+	}{
+		{"unchanged is silent", tls12DH(dhBits(2048), false, x25519), tls12DH(dhBits(2048), false, x25519), "", "", true},
+		{"a new weak prime fails", tls12DH(dhBits(2048), false, x25519), tls12DH(dhBits(1024), false, x25519), "now uses a weak 1024-bit Diffie-Hellman prime", "", false},
+		{"weak DHE that appeared fails", tls12DH(nil, false, x25519), tls12DH(dhBits(1024), false, x25519), "now uses a weak 1024-bit Diffie-Hellman prime", "", false},
+		{"a prime that was already weak does not fail", tls12DH(dhBits(1024), false, x25519), tls12DH(dhBits(1024), false, x25519), "", "", true},
+		{"a smaller acceptable prime is a note", tls12DH(dhBits(4096), false, x25519), tls12DH(dhBits(2048), false, x25519), "", "now 2048 bits; the baseline had 4096", false},
+		{"a larger prime is an improvement", tls12DH(dhBits(1024), false, x25519), tls12DH(dhBits(2048), false, x25519), "", "(improvement)", false},
+		{"DHE that appeared with a good prime is a note", tls12DH(nil, false, x25519), tls12DH(dhBits(2048), false, x25519), "", "now offers DHE suites with a 2048-bit", false},
+		{"DHE that disappeared is a note", tls12DH(dhBits(1024), false, x25519), tls12DH(nil, false, x25519), "", "no longer offers DHE suites", false},
+		{"incomplete evidence fails", tls12DH(dhBits(2048), false, x25519), tls12DH(nil, true, x25519), "Diffie-Hellman evidence is incomplete", "", false},
+		{"incomplete evidence in the baseline is a note", tls12DH(nil, true, x25519), tls12DH(dhBits(2048), false, x25519), "", "Diffie-Hellman evidence in the baseline is incomplete", false},
+		{"a current scan without enumeration compares nothing", tls12DH(dhBits(1024), false, x25519), tls12DH(nil, false), "", "", false},
+		{"a baseline without enumeration compares nothing", tls12DH(nil, false), tls12DH(dhBits(1024), false, x25519), "", "were not compared", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Compare(tt.base, *tt.cur)
+			failures := failureMessages(got)
+			switch {
+			case tt.wantFailure != "":
+				if !strings.Contains(failures, tt.wantFailure) {
+					t.Fatalf("failures = %q, want one containing %q", failures, tt.wantFailure)
+				}
+			case failures != "":
+				t.Fatalf("failures = %q, want none", failures)
+			}
+			if tt.wantNote != "" && !strings.Contains(notes(got), tt.wantNote) {
+				t.Fatalf("notes = %q, want one containing %q", notes(got), tt.wantNote)
+			}
+			if tt.wantNoOutput && (len(got.Failures) != 0 || len(got.Notes) != 0) {
+				t.Fatalf("failures = %q, notes = %q, want silence", failures, notes(got))
+			}
+		})
+	}
+}

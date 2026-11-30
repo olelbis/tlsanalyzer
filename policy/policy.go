@@ -29,6 +29,11 @@ const (
 	// than 224 bits. It needs curve enumeration.
 	CheckWeakCurve = "weak-curve"
 
+	// CheckWeakDH fails when a TLS 1.0-1.2 server uses a finite-field
+	// Diffie-Hellman prime smaller than 2048 bits for DHE suites. It needs
+	// the Diffie-Hellman probe.
+	CheckWeakDH = "weak-dh"
+
 	CheckRequiredTLS    = "required-tls"
 	CheckForbiddenTLS   = "forbidden-tls"
 	CheckRequiredALPN   = "required-alpn"
@@ -193,7 +198,7 @@ func ScanRangeNotes(config Config, requested uint16) []string {
 // RequiresGroupProbe reports whether config can only be evaluated on a scan
 // that enumerated the TLS 1.3 key exchange groups.
 func RequiresGroupProbe(config Config) bool {
-	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve]
+	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve] || checksForConfig(config)[CheckWeakDH]
 }
 
 func RequiresCipherProbe(config Config) bool {
@@ -261,6 +266,9 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 		}
 		if checks[CheckWeakCurve] && r.VersionID == tls.VersionTLS12 {
 			result.Failures = append(result.Failures, weakCurveFailures(r)...)
+		}
+		if checks[CheckWeakDH] && r.VersionID >= tls.VersionTLS10 && r.VersionID <= tls.VersionTLS12 {
+			result.Failures = append(result.Failures, weakDHFailures(r)...)
 		}
 		if checks[CheckCipherAllowlist] {
 			if failure, ok := cipherAllowlistFailure(r); ok {
@@ -382,7 +390,7 @@ func checksForConfig(config Config) map[string]bool {
 
 func isKnownCheck(check string) bool {
 	switch check {
-	case CheckLegacyTLS, CheckWeakCipher, CheckInvalidCert, CheckExpiredCert, CheckWeakCurve:
+	case CheckLegacyTLS, CheckWeakCipher, CheckInvalidCert, CheckExpiredCert, CheckWeakCurve, CheckWeakDH:
 		return true
 	default:
 		return false
@@ -447,6 +455,31 @@ func weakCurveFailures(r scan.TLSScanResult) []Failure {
 			Check:   CheckWeakCurve,
 			Version: r.Version,
 			Message: fmt.Sprintf("%s ECDHE curve evidence is incomplete (probes went unanswered); weak curves cannot be ruled out", r.Version),
+		}}
+	}
+	return nil
+}
+
+// weakDHFailures judges one TLS 1.0-1.2 result against weak-dh. Like
+// weak-curve it fails when the probe could not tell: a gate that passes
+// without having looked protects nobody. A server that offers no DHE suite
+// has nothing to judge and passes.
+func weakDHFailures(r scan.TLSScanResult) []Failure {
+	if !r.Supported {
+		return nil
+	}
+	if r.DHParameters != nil && r.DHParameters.Weak {
+		return []Failure{{
+			Check:   CheckWeakDH,
+			Version: r.Version,
+			Message: fmt.Sprintf("%s uses a %d-bit Diffie-Hellman prime for %s; at least %d bits are required", r.Version, r.DHParameters.Bits, r.DHParameters.CipherSuite, scan.WeakDHBits),
+		}}
+	}
+	if r.DHParameters == nil && r.DHParametersIncomplete {
+		return []Failure{{
+			Check:   CheckWeakDH,
+			Version: r.Version,
+			Message: fmt.Sprintf("%s Diffie-Hellman evidence is incomplete (the probe went unanswered); weak DHE parameters cannot be ruled out", r.Version),
 		}}
 	}
 	return nil

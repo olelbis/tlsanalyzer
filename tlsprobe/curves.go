@@ -160,12 +160,41 @@ func SelectTLS12Curve(ctx context.Context, opts Options, curves []uint16) Result
 }
 
 func selectTLS12Curve(ctx context.Context, opts Options, curves []uint16) Result {
+	if len(curves) == 0 {
+		return withError(Result{Status: StatusInconclusive, EvidenceLevel: EvidenceClientHelloOnly},
+			ErrorCodeBuildClientHelloFailed, "no curve to offer")
+	}
+	return probeServerKeyExchange(ctx, opts, tls.VersionTLS12, ecdheCipherSuites(), curves, parseNamedCurve)
+}
+
+// keyExchangeParser reads the body of a ServerKeyExchange into result. It
+// returns the finished result, with Status set.
+type keyExchangeParser func(body []byte, result Result) Result
+
+// parseNamedCurve reads the ECDHE ServerKeyExchange parameters: curve_type
+// named_curve (3) followed by the curve ID (RFC 8422 section 5.4).
+func parseNamedCurve(body []byte, result Result) Result {
+	if len(body) < 3 || body[0] != 3 {
+		result.Status = StatusInconclusive
+		return withError(result, ErrorCodeServerKeyExchangeMalformed, "ServerKeyExchange does not name a curve")
+	}
+	result.SelectedGroup = binary.BigEndian.Uint16(body[1:3])
+	result.SelectedGroupName = keyShareGroupName(result.SelectedGroup)
+	if curve, ok := ecdheCurveByID[result.SelectedGroup]; ok {
+		result.SelectedGroupName = curve.Name
+	}
+	result.Status = StatusSupported
+	return result
+}
+
+// probeServerKeyExchange sends one ClientHello on version that offers suites
+// and groups, reads the server's flight up to the ServerKeyExchange and hands
+// its body to parse. The connection is dropped there: no key exchange is
+// completed.
+func probeServerKeyExchange(ctx context.Context, opts Options, version uint16, suites, groups []uint16, parse keyExchangeParser) Result {
 	result := Result{
 		Status:        StatusInconclusive,
 		EvidenceLevel: EvidenceClientHelloOnly,
-	}
-	if len(curves) == 0 {
-		return withError(result, ErrorCodeBuildClientHelloFailed, "no curve to offer")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -176,8 +205,7 @@ func selectTLS12Curve(ctx context.Context, opts Options, curves []uint16) Result
 		timeout = 5 * time.Second
 	}
 
-	suites := ecdheCipherSuites()
-	clientHello, err := buildLegacyClientHelloWithGroups(opts, tls.VersionTLS12, suites, curves)
+	clientHello, err := buildLegacyClientHelloWithGroups(opts, version, suites, groups)
 	if err != nil {
 		return withError(result, ErrorCodeBuildClientHelloFailed, err.Error())
 	}
@@ -205,12 +233,12 @@ func selectTLS12Curve(ctx context.Context, opts Options, curves []uint16) Result
 		return withError(result, ErrorCodeWriteFailed, stableNetworkError(err))
 	}
 
-	return readServerKeyExchange(conn, result, suites)
+	return readServerKeyExchange(conn, result, suites, version, parse)
 }
 
 // readServerKeyExchange reads the server's first flight until the
 // ServerKeyExchange, reassembling handshake messages that span records.
-func readServerKeyExchange(conn net.Conn, result Result, offered []uint16) Result {
+func readServerKeyExchange(conn net.Conn, result Result, offered []uint16, version uint16, parse keyExchangeParser) Result {
 	var handshake []byte
 	sawServerHello := false
 
@@ -262,7 +290,7 @@ func readServerKeyExchange(conn net.Conn, result Result, offered []uint16) Resul
 
 			switch kind {
 			case handshakeServerHello:
-				checked, ok := checkLegacyServerHello(body, result, offered)
+				checked, ok := checkLegacyServerHello(body, result, offered, version)
 				if !ok {
 					return checked
 				}
@@ -272,17 +300,7 @@ func readServerKeyExchange(conn net.Conn, result Result, offered []uint16) Resul
 				if !sawServerHello {
 					continue
 				}
-				if len(body) < 3 || body[0] != 3 {
-					result.Status = StatusInconclusive
-					return withError(result, ErrorCodeServerKeyExchangeMalformed, "ServerKeyExchange does not name a curve")
-				}
-				result.SelectedGroup = binary.BigEndian.Uint16(body[1:3])
-				result.SelectedGroupName = keyShareGroupName(result.SelectedGroup)
-				if curve, ok := ecdheCurveByID[result.SelectedGroup]; ok {
-					result.SelectedGroupName = curve.Name
-				}
-				result.Status = StatusSupported
-				return result
+				return parse(body, result)
 			case handshakeServerHelloDone:
 				result.Status = StatusInconclusive
 				return withError(result, ErrorCodeServerKeyExchangeNotFound, "the server flight ended without a ServerKeyExchange")
@@ -294,10 +312,11 @@ func readServerKeyExchange(conn net.Conn, result Result, offered []uint16) Resul
 	return withError(result, ErrorCodeNoServerHelloOrAlert, "server did not send a ServerKeyExchange or alert")
 }
 
-// checkLegacyServerHello validates a TLS 1.2 ServerHello against the offered
-// suites and records the selected one. It returns ok=false with the final
-// result when the server did not answer on TLS 1.2 with an offered suite.
-func checkLegacyServerHello(body []byte, result Result, offered []uint16) (Result, bool) {
+// checkLegacyServerHello validates a TLS 1.0-1.2 ServerHello against the
+// offered suites and records the selected one. It returns ok=false with the
+// final result when the server did not answer on version with an offered
+// suite.
+func checkLegacyServerHello(body []byte, result Result, offered []uint16, version uint16) (Result, bool) {
 	if len(body) < 38 {
 		result.Status = StatusInconclusive
 		return withError(result, ErrorCodeServerHelloTooShort, "ServerHello is too short"), false
@@ -308,10 +327,10 @@ func checkLegacyServerHello(body []byte, result Result, offered []uint16) (Resul
 		return withError(result, ErrorCodeServerHelloTruncated, "ServerHello session ID is truncated"), false
 	}
 
-	if version := binary.BigEndian.Uint16(body[0:2]); version != tls.VersionTLS12 {
+	if answered := binary.BigEndian.Uint16(body[0:2]); answered != version {
 		result.Status = StatusRejected
 		return withError(result, ErrorCodeVersionMismatch, fmt.Sprintf(
-			"server answered on %s instead of TLS 1.2", legacyVersionName(version))), false
+			"server answered on %s instead of %s", legacyVersionName(answered), legacyVersionName(version))), false
 	}
 	suite := binary.BigEndian.Uint16(body[offset : offset+2])
 	if !containsGroup(offered, suite) {

@@ -28,6 +28,7 @@ creates a temporary output directory and removes it when it exits.
 | JSON shape | `www.example.com` with SNI `example.com` | `--min-version 1.3 --force-ciphers --json` | `schema_version`, `scanner_version`, `cipher_discovery` and raw probe evidence are present. |
 | Key exchange groups | `www.example.com` with SNI `example.com` | `--min-version 1.3 --enum-groups --json` | `key_exchange_groups` contains at least the negotiated group and `key_exchange_groups_incomplete` is absent. |
 | TLS 1.2 ECDHE curves | `www.example.com` with SNI `example.com` | `--min-version 1.2 --enum-groups`, then `--fail-on weak-curve` | The console lists `Accepted ECDHE Curves`, and the weak-curve gate exits `0` on a modern endpoint. |
+| Diffie-Hellman primes | `dh1024.badssl.com`, `dh2048.badssl.com` | `--min-version 1.0 --fail-on weak-dh` | Exit `3` with a `weak-dh` failure naming a 1024-bit prime for `dh1024`; exit `0` and a 2048-bit prime for `dh2048`. Run by `scripts/validate-badssl.sh`. |
 | Mozilla preset | `www.example.com` with SNI `example.com` | `--min-version 1.2 --policy mozilla-intermediate --json` | Exit `0` or `3` depending on the endpoint, with the preset named in the JSON policy. |
 | Baseline self-check | `www.example.com` with SNI `example.com` | `--force-ciphers --json > base.json`, then `--baseline base.json` | The second run exits `0` with no `baseline` policy failure. |
 | Compare subcommand | the baseline of the previous row | `compare base.json base.json`, `compare --json`, and a missing file | Exit `0` with `no regressions`, `"passed": true` in JSON, and exit `1` for the missing file. |
@@ -90,9 +91,10 @@ Weak-cipher endpoints (`rc4`, `null`, `dh480`, `dh512`, `dh1024`) are
 not negotiable by the Go standard library. Their TLS versions are detected
 with a ClientHello-only raw probe and their suites with the raw enumeration,
 so `--policy modern` fails on them (exit 3): no certificate is retrieved, and
-RC4 and NULL suites are insecure. The size of the DHE parameters is not
-inspected, so the `dh*` cases fail for the missing certificate and for legacy
-TLS versions, not for the weak Diffie-Hellman group.
+RC4 and NULL suites are insecure. The `dh*` cases of `--policy modern` fail for
+the missing certificate and for legacy TLS versions, not for the weak
+Diffie-Hellman group; the `dh*-weak-dh` cases run `--fail-on weak-dh` alone and
+assert on the size of the prime itself.
 
 All badssl endpoints are TLS 1.2 only; TLS 1.3 reports `handshake_error`
 there.

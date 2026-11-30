@@ -154,7 +154,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --policy string
         Policy to evaluate: modern, mozilla-modern or mozilla-intermediate
   --fail-on string
-        Comma-separated checks that fail the run: legacy-tls, weak-cipher, weak-curve, invalid-cert, expired-cert
+        Comma-separated checks that fail the run: legacy-tls, weak-cipher, weak-curve, weak-dh, invalid-cert, expired-cert
   --require-tls string
         Comma-separated TLS versions that must be supported, such as 1.3
   --forbid-tls string
@@ -170,7 +170,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --starttls string
         Upgrade the connection with STARTTLS before the TLS handshake: smtp, imap, pop3, ftp or postgres
   --enum-groups
-        Enumerate the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids
+        Enumerate the key exchange the server accepts: TLS 1.3 groups (post-quantum hybrids included), TLS 1.2 ECDHE curves and the Diffie-Hellman prime size of DHE suites
   --require-pq
         Fail when TLS 1.3 accepts no post-quantum key exchange group (implies --enum-groups)
   --require-pq-preferred
@@ -448,9 +448,9 @@ A suite found only by the raw enumeration is reported as supported because the S
 
 Unanswered probes are repeated once. If the enumeration still cannot finish, or full-handshake probes time out twice, the result is flagged `cipher_evidence_incomplete`: the console and the reports carry a warning, and the `weak-cipher` check fails with `cipher evidence is incomplete`, because a suite missing from the list is then not proof that the endpoint refuses it. This usually means the endpoint or a firewall is rate limiting or dropping connections; scanning again later, or with a longer `--timeout`, normally clears it.
 
-Raw-probed suites without an explicit classification are rated from their name: NULL, anonymous, EXPORT, RC4, DES, 3DES, IDEA and MD5 suites are insecure; static RSA or DSS with CBC, and `CCM_8`, are weak; forward-secret CBC and all DHE suites are acceptable (the Diffie-Hellman group size is not inspected); other AEAD suites are secure.
+Raw-probed suites without an explicit classification are rated from their name: NULL, anonymous, EXPORT, RC4, DES, 3DES, IDEA and MD5 suites are insecure; static RSA or DSS with CBC, and `CCM_8`, are weak; forward-secret CBC and all DHE suites are acceptable (the name does not tell the Diffie-Hellman prime size; `--enum-groups` and `--fail-on weak-dh` measure it, see [Diffie-Hellman parameters](#diffie-hellman-parameters)); other AEAD suites are secure.
 
-Not covered: PSK, SRP, Kerberos, GOST and static DH/ECDH suites, SSLv2/SSLv3, and the strength of DHE parameters.
+Not covered: PSK, SRP, Kerberos, GOST and static DH/ECDH suites, and SSLv2/SSLv3.
 
 ### Endpoints Go cannot negotiate with
 
@@ -526,7 +526,7 @@ They are separate from `modern`, which keeps its meaning as tlsanalyzer's own TL
 
 `mozilla-modern` scans down to TLS 1.0 whatever `--min-version` says, because the versions it forbids have to be looked at. `mozilla-intermediate` enables cipher probing, since it judges the TLS 1.2 suite list. Lifespans are compared in whole days, rounded down. A version detected only by the raw probe has no certificate, so the key and lifespan checks fail on it.
 
-Only what a client-side scan can observe is checked. The server's cipher preference order, HSTS, OCSP stapling and the key exchange groups are not. Add `--require-pq` to also require a post-quantum group; the presets do not, so their result does not change when a server adds or drops one. An explicit gate that contradicts a preset, such as `--policy mozilla-modern --require-tls 1.2`, is an input error (exit 1).
+Only what a client-side scan can observe is checked. The server's cipher preference order, HSTS, OCSP stapling and the key exchange groups are not. Add `--require-pq` to also require a post-quantum group; the presets do not, so their result does not change when a server adds or drops one. The size of the Diffie-Hellman prime is not part of the presets either; add `--fail-on weak-dh` to require at least 2048 bits. An explicit gate that contradicts a preset, such as `--policy mozilla-modern --require-tls 1.2`, is an input error (exit 1).
 
 Use targeted checks without a named policy:
 
@@ -541,6 +541,7 @@ Available checks are:
 - `legacy-tls`
 - `weak-cipher`
 - `weak-curve`: a TLS 1.2 server uses an ECDHE curve smaller than 224 bits (see [TLS 1.2 ECDHE curves](#tls-12-ecdhe-curves)); it enables curve enumeration
+- `weak-dh`: a TLS 1.0 to 1.2 server uses a Diffie-Hellman prime smaller than 2048 bits for DHE suites (see [Diffie-Hellman parameters](#diffie-hellman-parameters)); it enables the Diffie-Hellman probe
 - `invalid-cert`
 - `expired-cert`
 
@@ -616,7 +617,7 @@ The field is omitted when no post-quantum group was found. A server that accepts
 
 The enumeration is checked against the handshake: the group the version handshake negotiated has to be in the list. When it is not, or when probes went unanswered, `key_exchange_groups_incomplete` is set and the console warns that the list may be missing groups.
 
-TLS 1.3 groups and TLS 1.2 ECDHE curves are enumerated; TLS 1.0 and 1.1 are not.
+TLS 1.3 groups and TLS 1.2 ECDHE curves are enumerated; TLS 1.0 and 1.1 have no curve enumeration (their Diffie-Hellman prime is read, see below).
 
 #### TLS 1.2 ECDHE curves
 
@@ -632,6 +633,23 @@ Each probe is a TLS 1.2 ClientHello that offers every ECDHE cipher suite and the
 Curves smaller than 224 bits are marked `(weak)` in the console, and have `weak: true` and `bits` in the JSON report. `--fail-on weak-curve` fails the run (exit 3) when a TLS 1.2 server uses one, and also when the enumeration is incomplete and none was found; it enables curve enumeration by itself. With a [baseline](#baseline-comparison) that lists groups, a weak curve that the baseline did not have is a regression.
 
 Only what the server does for the certificate it selects is seen: a server that holds an RSA and an ECDSA certificate can use different curves for each, and the scan reports the curves of the certificate the server picks for the offered suites. The server's curve preference is not measured for TLS 1.2.
+
+#### Diffie-Hellman parameters
+
+With `--enum-groups` every supported TLS 1.0, 1.1 and 1.2 result also reports the size of the finite-field Diffie-Hellman prime the server uses for its DHE cipher suites:
+
+```
+ TLS 1.2
+   Diffie-Hellman Parameters: 1024-bit prime (weak, below 2048 bits) with TLS_DHE_RSA_WITH_AES_128_GCM_SHA256
+```
+
+The probe is one TLS ClientHello per version that offers every DHE suite of the catalog (EXPORT suites excluded, so the 512-bit export prime does not hide what the server uses for the suites it really prefers). The server picks a suite and announces its prime, generator and public value in the ServerKeyExchange (RFC 5246 section 7.4.3); the scan reads the length of the prime, drops the connection and completes no key exchange. A server that offers no DHE suite answers with a handshake failure alert, or closes the connection, and has nothing to report. The JSON `evidence` is `server-key-exchange`.
+
+A prime under 2048 bits is weak: 1024-bit primes are within reach of precomputation by a well-resourced attacker (Logjam, CVE-2015-4000), and the Mozilla Server Side TLS guidelines ask for at least 2048 bits. The JSON result carries `dh_parameters` (`bits`, `weak`, `cipher_suite`, `evidence`); `dh_parameters_incomplete` is `true` when the probe went unanswered after two retries, or got an answer that could not be used, so DHE suites cannot be ruled out.
+
+`--fail-on weak-dh` fails the run (exit 3, check `weak-dh`) when a TLS 1.0 to 1.2 result uses a weak prime, and also when the probe is incomplete and no prime was read; it enables the probe by itself. A server without DHE suites passes. With a [baseline](#baseline-comparison) recorded with `--enum-groups`, a weak prime that the baseline did not have is a regression; a prime that grew or shrank, and DHE suites that appeared or disappeared, are notes.
+
+Only the prime the server announces for the suite it selects is seen: a server that holds several primes, or that negotiates a named group when the client offers one (RFC 7919), can use another one for other clients. The probe does not recognise well-known shared primes by value.
 
 #### Requiring post-quantum key exchange
 
@@ -666,6 +684,7 @@ A scan fails (exit 3, check `baseline`) when security got worse:
 - a cipher suite that is insecure, weak or unclassified is offered that was not;
 - cipher evidence became incomplete (probes went unanswered), so changes cannot be ruled out;
 - a post-quantum key exchange group (see above) is no longer accepted, or the group evidence became incomplete;
+- a weak Diffie-Hellman prime (see [Diffie-Hellman parameters](#diffie-hellman-parameters)) is used that was not, or its evidence became incomplete;
 - the certificate is no longer valid, expires earlier than the one in the baseline, or has a shorter key.
 
 Everything else that changed is reported as a `baseline:` note and does not change the exit code: a suite that disappeared, TLS 1.3 that appeared, a legacy version that is gone, a certificate that was renewed. A version that timed out or failed on either side, a version the baseline did not scan and a certificate that the current scan could not retrieve are notes as well, never regressions, so a flaky probe cannot fail the run by itself.

@@ -94,16 +94,19 @@ type Options struct {
 // The probe stops after enough handshake evidence is observed to classify the
 // offered cipher suite. It does not complete a full TLS handshake.
 type Result struct {
-	CipherSuite              uint16
-	Name                     string
-	Status                   Status
-	EvidenceLevel            EvidenceLevel
-	CompletedHandshake       bool
-	Alert                    string
-	AlertLevel               uint8
-	AlertDescription         uint8
-	SelectedGroup            uint16
-	SelectedGroupName        string
+	CipherSuite        uint16
+	Name               string
+	Status             Status
+	EvidenceLevel      EvidenceLevel
+	CompletedHandshake bool
+	Alert              string
+	AlertLevel         uint8
+	AlertDescription   uint8
+	SelectedGroup      uint16
+	SelectedGroupName  string
+	// DHPrimeBits is the size of the Diffie-Hellman prime a TLS 1.0-1.2
+	// server announced in its ServerKeyExchange, set by SelectDHParameters.
+	DHPrimeBits              int
 	HelloRetryRequest        bool
 	HelloRetryRequestRetried bool
 	ErrorCode                ErrorCode

@@ -341,3 +341,65 @@ func TestProbeTLS12CurvesContradictedByVersionHandshakeIsIncomplete(t *testing.T
 		t.Fatalf("result = %+v, want the contradiction reported", result)
 	}
 }
+
+// readClientHelloSuites reads the first TLS record and returns it with the
+// cipher suites of the ClientHello it carries.
+func readClientHelloSuites(conn net.Conn) (record []byte, suites []uint16, ok bool) {
+	header := make([]byte, 5)
+	if _, err := io.ReadFull(conn, header); err != nil {
+		return nil, nil, false
+	}
+	body := make([]byte, binary.BigEndian.Uint16(header[3:5]))
+	if _, err := io.ReadFull(conn, body); err != nil {
+		return nil, nil, false
+	}
+	record = append(header, body...)
+	// handshake header (4), version (2), random (32), session ID.
+	if len(body) < 4+2+32+1 {
+		return nil, nil, false
+	}
+	p := body[4+2+32:]
+	p = p[1+int(p[0]):]
+	if len(p) < 2 {
+		return nil, nil, false
+	}
+	size := int(binary.BigEndian.Uint16(p))
+	p = p[2:]
+	for i := 0; i+1 < size && i+1 < len(p); i += 2 {
+		suites = append(suites, binary.BigEndian.Uint16(p[i:]))
+	}
+	return record, suites, true
+}
+
+// dheFlightBytes is a TLS 1.2 ServerHello selecting suite, a fake Certificate
+// and a DHE ServerKeyExchange with a prime of the given size.
+func dheFlightBytes(suite uint16, bits int) []byte {
+	message := func(kind byte, body []byte) []byte {
+		out := []byte{kind, byte(len(body) >> 16), byte(len(body) >> 8), byte(len(body))}
+		return append(out, body...)
+	}
+	record := func(payload []byte) []byte {
+		out := []byte{22, 3, 3, byte(len(payload) >> 8), byte(len(payload))}
+		return append(out, payload...)
+	}
+	vector := func(data []byte) []byte {
+		return append([]byte{byte(len(data) >> 8), byte(len(data))}, data...)
+	}
+
+	hello := []byte{3, 3}
+	hello = append(hello, make([]byte, 32)...)
+	hello = append(hello, 0, byte(suite>>8), byte(suite), 0, 0, 0)
+
+	prime := make([]byte, bits/8)
+	prime[0] = 0x80
+	exchange := append(vector(prime), vector([]byte{2})...)
+	exchange = append(exchange, vector(make([]byte, bits/8))...)
+	exchange = append(exchange, make([]byte, 40)...)
+
+	var flight []byte
+	flight = append(flight, record(message(2, hello))...)
+	flight = append(flight, record(message(11, make([]byte, 20)))...)
+	flight = append(flight, record(message(12, exchange))...)
+	flight = append(flight, record(message(14, nil))...)
+	return flight
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/olelbis/tlsanalyzer/analyzer"
 	"github.com/olelbis/tlsanalyzer/policy"
+	"github.com/olelbis/tlsanalyzer/starttls"
 )
 
 func ExampleDefaultOptions() {
@@ -39,4 +40,18 @@ func ExampleRun() {
 		return
 	}
 	fmt.Println(len(result.Results))
+}
+
+func ExampleOptions_keyExchange() {
+	opts := analyzer.DefaultOptions("mail.example.com")
+	opts.Port = starttls.DefaultPort(starttls.SMTP)
+	opts.StartTLS = starttls.SMTP
+	opts.EnumGroups = true
+	opts.PolicyConfig = policy.Config{
+		FailOn:             []string{policy.CheckWeakCurve, policy.CheckWeakDH},
+		RequirePostQuantum: true,
+	}
+
+	fmt.Println(opts.Port, opts.StartTLS)
+	// Output: 25 smtp
 }
