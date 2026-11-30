@@ -415,6 +415,19 @@ func TestSuiteAlgorithmsParsesSuiteNames(t *testing.T) {
 	}
 }
 
+func TestCBOMFilePath(t *testing.T) {
+	for in, want := range map[string]string{
+		"inventory":       "inventory.cdx.json",
+		"inventory.cdx":   "inventory.cdx.cdx.json",
+		"bom.cdx.json":    "bom.cdx.json",
+		"/tmp/fleet.json": "/tmp/fleet.json",
+	} {
+		if got := CBOMFilePath(in); got != want {
+			t.Errorf("CBOMFilePath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestWriteCBOMReportToFileAddsSuffix(t *testing.T) {
 	dir := t.TempDir()
 	results := cbomTestResults(t)

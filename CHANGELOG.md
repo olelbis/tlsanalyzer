@@ -4,6 +4,8 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+## v0.42.0 - 2026-11-30
+
 ### Added
 
 - `--cbom FILE` (and the `cbom` config key) writes a CycloneDX 1.6 cryptographic bill of materials: a `protocol` component for every TLS version the endpoint accepted with its cipher suites and their registry identifiers, `algorithm` components for the key agreement, signature, bulk cipher and hash or MAC they name and for the key exchange groups and Diffie-Hellman size, and `certificate` and public-key components for the chain, linked by `dependencies`. A batch run writes one document, with shared algorithms and certificates listed once. The JSON report and its schema version are unchanged. See `docs/cbom.md`.

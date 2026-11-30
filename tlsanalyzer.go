@@ -305,7 +305,7 @@ func run(args []string, stdout io.Writer, stderr io.Writer) int {
 			return exitCodeInputRuntimeFailure
 		}
 		if humanOutput {
-			fmt.Fprintf(stdout, "✅ CBOM report saved to %s\n", cfg.outputCBOM)
+			fmt.Fprintf(stdout, "✅ CBOM report saved to %s\n", output.CBOMFilePath(cfg.outputCBOM))
 		}
 	}
 

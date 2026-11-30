@@ -137,10 +137,16 @@ func WriteCBOMBatchReportToFile(reports []TargetReport, outputPath string, gener
 }
 
 func writeCBOMFile(report []byte, outputPath string) error {
-	if !strings.HasSuffix(outputPath, ".json") {
-		outputPath += ".cdx.json"
+	return os.WriteFile(CBOMFilePath(outputPath), report, 0640)
+}
+
+// CBOMFilePath returns the file a CBOM written for outputPath ends up in: the
+// path itself when it ends in .json, otherwise with the .cdx.json suffix.
+func CBOMFilePath(outputPath string) string {
+	if strings.HasSuffix(outputPath, ".json") {
+		return outputPath
 	}
-	return os.WriteFile(outputPath, report, 0640)
+	return outputPath + ".cdx.json"
 }
 
 // BuildCBOMReport builds the CycloneDX 1.6 CBOM of one target.
