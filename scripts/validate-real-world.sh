@@ -8,6 +8,13 @@ HOST="${TLSANALYZER_VALIDATION_HOST:-www.example.com}"
 SNI="${TLSANALYZER_VALIDATION_SNI:-example.com}"
 EXPIRED_HOST="${TLSANALYZER_VALIDATION_EXPIRED_HOST:-expired.badssl.com}"
 TIMEOUT="${TLSANALYZER_VALIDATION_TIMEOUT:-8}"
+# STARTTLS checks. Mail submission on 587 is reachable from more networks than
+# port 25. Set a host to an empty string to skip a check; FTP and PostgreSQL
+# have no default because there is no public server to rely on.
+STARTTLS_SMTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST-smtp.gmail.com}"
+STARTTLS_SMTP_PORT="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT:-587}"
+STARTTLS_FTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST-}"
+STARTTLS_POSTGRES_HOST="${TLSANALYZER_VALIDATION_STARTTLS_POSTGRES_HOST-}"
 GO_CACHE="${GOCACHE:-${TMPDIR:-/tmp}/tlsanalyzer-go-build}"
 EXPECTED_VERSION="${TLSANALYZER_EXPECTED_VERSION:-v$(cat "$REPO_ROOT/VERSION")}"
 
@@ -120,6 +127,79 @@ assert_exit 0 "policy pass smoke" "$TMP_DIR/policy.json"
 assert_contains "$TMP_DIR/policy.json" '"policy"'
 assert_contains "$TMP_DIR/policy.json" '"passed": true'
 
+section "key exchange groups"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.3 --timeout "$TIMEOUT" --enum-groups --json > "$TMP_DIR/groups.json"
+assert_exit 0 "key exchange groups" "$TMP_DIR/groups.json"
+assert_contains "$TMP_DIR/groups.json" '"key_exchange_groups"'
+assert_contains "$TMP_DIR/groups.json" '"evidence"'
+assert_not_contains "$TMP_DIR/groups.json" '"key_exchange_groups_incomplete"'
+
+section "TLS 1.2 ECDHE curves"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --enum-groups --no-clear > "$TMP_DIR/curves.txt"
+assert_exit 0 "TLS 1.2 ECDHE curves" "$TMP_DIR/curves.txt"
+assert_contains "$TMP_DIR/curves.txt" "Accepted ECDHE Curves:"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --fail-on weak-curve --no-clear > "$TMP_DIR/weak-curve.txt"
+assert_exit 0 "weak-curve gate on a modern endpoint" "$TMP_DIR/weak-curve.txt"
+
+section "Mozilla preset"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --policy mozilla-intermediate --json > "$TMP_DIR/mozilla.json"
+# The verdict depends on the endpoint (certificate lifespan, cipher list), so
+# only the contract is asserted: the preset ran and exited 0 or 3.
+if [ "$LAST_EXIT" -ne 0 ] && [ "$LAST_EXIT" -ne 3 ]; then
+  echo "Exit code inatteso in: Mozilla preset (atteso 0 o 3, ottenuto $LAST_EXIT)" >&2
+  cat "$TMP_DIR/mozilla.json" >&2
+  exit 1
+fi
+assert_contains "$TMP_DIR/mozilla.json" '"mozilla-intermediate"'
+
+section "baseline self-check"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --force-ciphers --enum-groups --json > "$TMP_DIR/base.json"
+assert_exit 0 "baseline recording" "$TMP_DIR/base.json"
+run_tlsanalyzer --host "$HOST" --sni "$SNI" --min-version 1.2 --timeout "$TIMEOUT" --force-ciphers --enum-groups --baseline "$TMP_DIR/base.json" --no-clear > "$TMP_DIR/baseline.txt"
+assert_exit 0 "baseline self-check" "$TMP_DIR/baseline.txt"
+assert_not_contains "$TMP_DIR/baseline.txt" "[baseline]"
+
+section "compare subcommand"
+run_tlsanalyzer compare "$TMP_DIR/base.json" "$TMP_DIR/base.json" > "$TMP_DIR/compare.txt"
+assert_exit 0 "compare a report with itself" "$TMP_DIR/compare.txt"
+assert_contains "$TMP_DIR/compare.txt" "no regressions"
+run_tlsanalyzer compare --json "$TMP_DIR/base.json" "$TMP_DIR/base.json" > "$TMP_DIR/compare.json"
+assert_exit 0 "compare --json" "$TMP_DIR/compare.json"
+assert_contains "$TMP_DIR/compare.json" '"passed": true'
+run_tlsanalyzer compare "$TMP_DIR/base.json" "$TMP_DIR/missing.json" > "$TMP_DIR/compare-missing.txt" 2>&1
+assert_exit 1 "compare with a missing file" "$TMP_DIR/compare-missing.txt"
+
+if [ -n "$STARTTLS_SMTP_HOST" ]; then
+  section "STARTTLS smtp ($STARTTLS_SMTP_HOST:$STARTTLS_SMTP_PORT)"
+  run_tlsanalyzer --host "$STARTTLS_SMTP_HOST" --port "$STARTTLS_SMTP_PORT" --starttls smtp --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-smtp.json"
+  assert_exit 0 "STARTTLS smtp" "$TMP_DIR/starttls-smtp.json"
+  assert_contains "$TMP_DIR/starttls-smtp.json" '"starttls": "smtp"'
+  assert_contains "$TMP_DIR/starttls-smtp.json" '"supported": true'
+  # Comparing with a plain TLS baseline of the same endpoint is not possible
+  # (another port), so check the failure path instead: a server that does not
+  # speak SMTP must end the run with exit 1 and a STARTTLS message.
+  run_tlsanalyzer --host "$HOST" --sni "$SNI" --port 443 --starttls smtp --min-version 1.2 --timeout "$TIMEOUT" --no-clear > "$TMP_DIR/starttls-wrong.txt" 2>&1
+  assert_exit 1 "STARTTLS against a web server" "$TMP_DIR/starttls-wrong.txt"
+  assert_contains "$TMP_DIR/starttls-wrong.txt" "starttls smtp"
+else
+  echo
+  echo "==> STARTTLS smtp skipped (TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST is empty)"
+fi
+
+if [ -n "$STARTTLS_FTP_HOST" ]; then
+  section "STARTTLS ftp ($STARTTLS_FTP_HOST)"
+  run_tlsanalyzer --host "$STARTTLS_FTP_HOST" --starttls ftp --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-ftp.json"
+  assert_exit 0 "STARTTLS ftp" "$TMP_DIR/starttls-ftp.json"
+  assert_contains "$TMP_DIR/starttls-ftp.json" '"starttls": "ftp"'
+fi
+
+if [ -n "$STARTTLS_POSTGRES_HOST" ]; then
+  section "STARTTLS postgres ($STARTTLS_POSTGRES_HOST)"
+  run_tlsanalyzer --host "$STARTTLS_POSTGRES_HOST" --starttls postgres --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-postgres.json"
+  assert_exit 0 "STARTTLS postgres" "$TMP_DIR/starttls-postgres.json"
+  assert_contains "$TMP_DIR/starttls-postgres.json" '"starttls": "postgres"'
+fi
+
 section "expired certificate smoke"
 run_tlsanalyzer --host "$EXPIRED_HOST" --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/expired.json"
 assert_exit 0 "expired certificate smoke" "$TMP_DIR/expired.json"
@@ -138,3 +218,6 @@ echo "Real-world validation passed."
 echo "Host: $HOST"
 echo "SNI: $SNI"
 echo "Expired-cert host: $EXPIRED_HOST"
+echo "STARTTLS smtp host: ${STARTTLS_SMTP_HOST:-skipped}"
+echo "STARTTLS ftp host: ${STARTTLS_FTP_HOST:-skipped}"
+echo "STARTTLS postgres host: ${STARTTLS_POSTGRES_HOST:-skipped}"
