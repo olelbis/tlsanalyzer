@@ -2,7 +2,7 @@ package build
 
 import "runtime"
 
-var Version = "v0.39.0"
+var Version = "v0.40.0"
 var BuildTime string
 var BuildUser string
 

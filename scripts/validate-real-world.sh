@@ -9,14 +9,17 @@ SNI="${TLSANALYZER_VALIDATION_SNI:-example.com}"
 EXPIRED_HOST="${TLSANALYZER_VALIDATION_EXPIRED_HOST:-expired.badssl.com}"
 TIMEOUT="${TLSANALYZER_VALIDATION_TIMEOUT:-8}"
 # STARTTLS checks. Mail submission on 587 is reachable from more networks than
-# port 25. Set a host to an empty string to skip a check; FTP, PostgreSQL, XMPP
-# and LDAP have no default because there is no public server to rely on.
+# port 25. Set a host to an empty string to skip a check. FTP, XMPP and LDAP
+# use public servers (test.rebex.net, jabber.org, db.debian.org; the LDAP one
+# answers slowly, hence its own timeout). PostgreSQL has no default because
+# there is no public server to rely on.
 STARTTLS_SMTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST-smtp.gmail.com}"
 STARTTLS_SMTP_PORT="${TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT:-587}"
-STARTTLS_FTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST-}"
+STARTTLS_FTP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_FTP_HOST-test.rebex.net}"
 STARTTLS_POSTGRES_HOST="${TLSANALYZER_VALIDATION_STARTTLS_POSTGRES_HOST-}"
-STARTTLS_XMPP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_XMPP_HOST-}"
-STARTTLS_LDAP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST-}"
+STARTTLS_XMPP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_XMPP_HOST-jabber.org}"
+STARTTLS_LDAP_HOST="${TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST-db.debian.org}"
+STARTTLS_LDAP_TIMEOUT="${TLSANALYZER_VALIDATION_STARTTLS_LDAP_TIMEOUT:-30}"
 GO_CACHE="${GOCACHE:-${TMPDIR:-/tmp}/tlsanalyzer-go-build}"
 EXPECTED_VERSION="${TLSANALYZER_EXPECTED_VERSION:-v$(cat "$REPO_ROOT/VERSION")}"
 
@@ -211,7 +214,7 @@ fi
 
 if [ -n "$STARTTLS_LDAP_HOST" ]; then
   section "STARTTLS ldap ($STARTTLS_LDAP_HOST)"
-  run_tlsanalyzer --host "$STARTTLS_LDAP_HOST" --starttls ldap --min-version 1.2 --timeout "$TIMEOUT" --json > "$TMP_DIR/starttls-ldap.json"
+  run_tlsanalyzer --host "$STARTTLS_LDAP_HOST" --starttls ldap --min-version 1.2 --timeout "$STARTTLS_LDAP_TIMEOUT" --json > "$TMP_DIR/starttls-ldap.json"
   assert_exit 0 "STARTTLS ldap" "$TMP_DIR/starttls-ldap.json"
   assert_contains "$TMP_DIR/starttls-ldap.json" '"starttls": "ldap"'
 fi

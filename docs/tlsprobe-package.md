@@ -22,7 +22,7 @@ it, using `crypto/tls`. That confirmation lives in the `scan` package, not in
 ## Install
 
 ```bash
-go get github.com/olelbis/tlsanalyzer@v0.39.0
+go get github.com/olelbis/tlsanalyzer@v0.40.0
 ```
 
 ## Example

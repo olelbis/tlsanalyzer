@@ -222,3 +222,14 @@ func TestDialContextPassesTheServerName(t *testing.T) {
 		t.Fatalf("stream header = %q, want the server name", header)
 	}
 }
+
+func TestUpgradeLDAPTimeoutSuggestsLongerTimeout(t *testing.T) {
+	client := script(t, func(r *bufio.Reader, w net.Conn) {
+		_, _ = r.Read(make([]byte, 64))
+		time.Sleep(500 * time.Millisecond)
+	})
+	err := Upgrade(client, LDAP, 100*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "longer --timeout") {
+		t.Fatalf("Upgrade() = %v, want a hint about --timeout", err)
+	}
+}

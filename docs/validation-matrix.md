@@ -39,7 +39,7 @@ creates a temporary output directory and removes it when it exits.
 
 ### Optional STARTTLS targets
 
-The script runs the SMTP check by default and skips any STARTTLS check whose host is empty. FTP, PostgreSQL, XMPP and LDAP have no dependable public server, so their checks run only when you point them at one you can scan:
+The script runs the STARTTLS checks for SMTP (`smtp.gmail.com`, port 587), FTP (`test.rebex.net`), XMPP (`jabber.org`) and LDAP (`db.debian.org`, with a 30 second timeout, `TLSANALYZER_VALIDATION_STARTTLS_LDAP_TIMEOUT`) by default and skips any check whose host is empty. PostgreSQL has no dependable public server, so its check runs only when you point it at one you can scan. Any host can be replaced:
 
 ```bash
 TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST=mail.example.com TLSANALYZER_VALIDATION_STARTTLS_SMTP_PORT=25 scripts/validate-real-world.sh
@@ -50,7 +50,7 @@ TLSANALYZER_VALIDATION_STARTTLS_LDAP_HOST=ldap.example.com scripts/validate-real
 TLSANALYZER_VALIDATION_STARTTLS_SMTP_HOST= scripts/validate-real-world.sh
 ```
 
-The last line skips the SMTP check, for a network that blocks outbound mail ports.
+The last line skips the SMTP check, for a network that blocks outbound mail ports; the same works for any other host variable.
 
 ## badssl Exit-Code Matrix
 
