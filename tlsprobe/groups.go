@@ -120,6 +120,10 @@ type GroupEnumeration struct {
 	Last Result
 	// Connections is the number of ClientHellos sent.
 	Connections int
+	// KeyExchangeSignatures lists, once each and in the order seen, the
+	// signature schemes the server used to sign the ServerKeyExchanges of a
+	// TLS 1.2 curve enumeration. It is empty for TLS 1.3.
+	KeyExchangeSignatures []uint16
 }
 
 // EnumerateTLS13Groups finds which of groups a server accepts for TLS 1.3 key
@@ -195,6 +199,9 @@ func enumerateGroupSelections(ctx context.Context, opts Options, groups []uint16
 
 		switch {
 		case result.Status == selector.selected && result.ErrorCode == "" && containsGroup(remaining, result.SelectedGroup):
+			if result.KeyExchangeSignature != 0 && !containsGroup(enumeration.KeyExchangeSignatures, result.KeyExchangeSignature) {
+				enumeration.KeyExchangeSignatures = append(enumeration.KeyExchangeSignatures, result.KeyExchangeSignature)
+			}
 			enumeration.Supported = append(enumeration.Supported, selector.lookup(result.SelectedGroup))
 			remaining = removeGroup(remaining, result.SelectedGroup)
 			continue

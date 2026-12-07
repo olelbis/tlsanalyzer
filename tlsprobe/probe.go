@@ -109,8 +109,13 @@ type Result struct {
 	DHPrimeBits int
 	// DHPrimeSHA256 is the hex SHA-256 of that prime, and DHGroup the name of
 	// the well-known group it is, empty for any other prime.
-	DHPrimeSHA256            string
-	DHGroup                  string
+	DHPrimeSHA256 string
+	DHGroup       string
+	// KeyExchangeSignature is the signature scheme a TLS 1.2 server used to
+	// sign its ServerKeyExchange (zero for TLS 1.0 and 1.1, which have a
+	// fixed MD5+SHA-1 signature), and KeyExchangeSignatureName its name.
+	KeyExchangeSignature     uint16
+	KeyExchangeSignatureName string
 	HelloRetryRequest        bool
 	HelloRetryRequestRetried bool
 	ErrorCode                ErrorCode

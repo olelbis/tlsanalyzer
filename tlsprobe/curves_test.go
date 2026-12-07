@@ -86,6 +86,13 @@ func TestEnumerateTLS12CurvesAgainstCryptoTLS(t *testing.T) {
 	if enumeration.Connections != 3 {
 		t.Fatalf("Connections = %d, want 3 (two curves and the refusal)", enumeration.Connections)
 	}
+	// The signed ServerKeyExchanges name a real scheme, recorded once.
+	if len(enumeration.KeyExchangeSignatures) != 1 {
+		t.Fatalf("KeyExchangeSignatures = %#04x, want one scheme", enumeration.KeyExchangeSignatures)
+	}
+	if scheme := enumeration.KeyExchangeSignatures[0]; SignatureSchemeName(scheme)[:2] == "0x" || SignatureSchemeHashIsWeak(scheme) {
+		t.Fatalf("scheme %#04x (%s) is unknown or weak; crypto/tls signs with SHA-256 or better", scheme, SignatureSchemeName(scheme))
+	}
 }
 
 func TestSelectTLS12CurveReportsCurveAndSuite(t *testing.T) {

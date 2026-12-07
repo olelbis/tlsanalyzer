@@ -42,6 +42,9 @@ type DHParametersResult struct {
 	// same prime have the same value, so a prime shared by several hosts shows
 	// even when it is not a known group.
 	PrimeSHA256 string
+	// SignatureScheme is the scheme the server signed the TLS 1.2 DHE
+	// ServerKeyExchange with; empty on TLS 1.0 and 1.1.
+	SignatureScheme string
 	// CipherSuite is the DHE suite the server selected for the probe.
 	CipherSuite string
 	// Evidence is DHEvidenceServerKeyExchange.
@@ -91,12 +94,13 @@ func ProbeDHParameters(opts Options, version uint16) DHProbeResult {
 		switch answer.Status {
 		case tlsprobe.StatusSupported:
 			result.Parameters = &DHParametersResult{
-				Bits:        answer.DHPrimeBits,
-				Weak:        answer.DHPrimeBits < WeakDHBits,
-				Group:       answer.DHGroup,
-				PrimeSHA256: answer.DHPrimeSHA256,
-				CipherSuite: answer.Name,
-				Evidence:    DHEvidenceServerKeyExchange,
+				Bits:            answer.DHPrimeBits,
+				Weak:            answer.DHPrimeBits < WeakDHBits,
+				Group:           answer.DHGroup,
+				PrimeSHA256:     answer.DHPrimeSHA256,
+				SignatureScheme: answer.KeyExchangeSignatureName,
+				CipherSuite:     answer.Name,
+				Evidence:        DHEvidenceServerKeyExchange,
 			}
 			result.DurationMillis = time.Since(start).Milliseconds()
 			return result

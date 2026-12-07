@@ -34,6 +34,11 @@ const (
 	// the Diffie-Hellman probe.
 	CheckWeakDH = "weak-dh"
 
+	// CheckWeakKXSignature fails when a TLS 1.2 server signs its
+	// ServerKeyExchange with an MD5 or SHA-1 signature scheme. It needs the
+	// group and Diffie-Hellman probes.
+	CheckWeakKXSignature = "weak-kx-signature"
+
 	CheckRequiredTLS    = "required-tls"
 	CheckForbiddenTLS   = "forbidden-tls"
 	CheckRequiredALPN   = "required-alpn"
@@ -198,7 +203,7 @@ func ScanRangeNotes(config Config, requested uint16) []string {
 // RequiresGroupProbe reports whether config can only be evaluated on a scan
 // that enumerated the TLS 1.3 key exchange groups.
 func RequiresGroupProbe(config Config) bool {
-	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve] || checksForConfig(config)[CheckWeakDH] || checksForConfig(config)[CheckGroupAllowlist]
+	return config.RequirePostQuantum || config.RequirePostQuantumPreferred || checksForConfig(config)[CheckWeakCurve] || checksForConfig(config)[CheckWeakDH] || checksForConfig(config)[CheckWeakKXSignature] || checksForConfig(config)[CheckGroupAllowlist]
 }
 
 func RequiresCipherProbe(config Config) bool {
@@ -269,6 +274,11 @@ func Evaluate(results []scan.TLSScanResult, config Config, now time.Time) Result
 		}
 		if checks[CheckWeakDH] && r.VersionID >= tls.VersionTLS10 && r.VersionID <= tls.VersionTLS12 {
 			result.Failures = append(result.Failures, weakDHFailures(r, dhMinBits(config.Name))...)
+		}
+		if checks[CheckWeakKXSignature] && r.VersionID == tls.VersionTLS12 {
+			if failure, ok := weakKXSignatureFailure(r); ok {
+				result.Failures = append(result.Failures, failure)
+			}
 		}
 		if checks[CheckCipherAllowlist] {
 			if failure, ok := cipherAllowlistFailure(r, config.Name, now.Year()); ok {
@@ -439,7 +449,7 @@ func checksForConfig(config Config) map[string]bool {
 
 func isKnownCheck(check string) bool {
 	switch check {
-	case CheckLegacyTLS, CheckWeakCipher, CheckInvalidCert, CheckExpiredCert, CheckWeakCurve, CheckWeakDH:
+	case CheckLegacyTLS, CheckWeakCipher, CheckInvalidCert, CheckExpiredCert, CheckWeakCurve, CheckWeakDH, CheckWeakKXSignature:
 		return true
 	default:
 		return false
@@ -796,4 +806,27 @@ func dhMinBits(name string) int {
 		return bsiMinDHBits
 	}
 	return scan.WeakDHBits
+}
+
+// weakKXSignatureFailure judges the signature schemes a TLS 1.2 server used
+// for its ServerKeyExchanges. A result without any (no ECDHE or DHE suite, or
+// no enumeration) has nothing to judge and passes.
+func weakKXSignatureFailure(r scan.TLSScanResult) (Failure, bool) {
+	if !r.Supported {
+		return Failure{}, false
+	}
+	var weak []string
+	for _, scheme := range r.KeyExchangeSignatures {
+		if strings.HasSuffix(scheme, "_sha1") || strings.HasSuffix(scheme, "_md5") {
+			weak = append(weak, scheme)
+		}
+	}
+	if len(weak) == 0 {
+		return Failure{}, false
+	}
+	return Failure{
+		Check:   CheckWeakKXSignature,
+		Version: r.Version,
+		Message: fmt.Sprintf("%s signs its key exchange with %s; MD5 and SHA-1 no longer resist collisions", r.Version, strings.Join(weak, ", ")),
+	}, true
 }

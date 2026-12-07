@@ -154,7 +154,7 @@ tlsanalyzer --config tlsanalyzer.json --target production --profile modern-ci
   --policy string
         Policy to evaluate: modern, mozilla-modern, mozilla-intermediate, nist-sp800-52r2, anssi-tls or bsi-tr-02102-2
   --fail-on string
-        Comma-separated checks that fail the run: legacy-tls, weak-cipher, weak-curve, weak-dh, invalid-cert, expired-cert
+        Comma-separated checks that fail the run: legacy-tls, weak-cipher, weak-curve, weak-dh, weak-kx-signature, invalid-cert, expired-cert
   --require-tls string
         Comma-separated TLS versions that must be supported, such as 1.3
   --forbid-tls string
@@ -579,6 +579,7 @@ Available checks are:
 - `legacy-tls`
 - `weak-cipher`
 - `weak-curve`: a TLS 1.2 server uses an ECDHE curve smaller than 224 bits (see [TLS 1.2 ECDHE curves](#tls-12-ecdhe-curves)); it enables curve enumeration
+- `weak-kx-signature`: a TLS 1.2 server signs its ServerKeyExchange with an MD5 or SHA-1 scheme (see [Key exchange signature](#key-exchange-signature)); it enables the group probes
 - `weak-dh`: a TLS 1.0 to 1.2 server uses a Diffie-Hellman prime smaller than 2048 bits for DHE suites (see [Diffie-Hellman parameters](#diffie-hellman-parameters)); it enables the Diffie-Hellman probe
 - `invalid-cert`
 - `expired-cert`
@@ -690,6 +691,14 @@ A prime under 2048 bits is weak: 1024-bit primes are within reach of precomputat
 `--fail-on weak-dh` fails the run (exit 3, check `weak-dh`) when a TLS 1.0 to 1.2 result uses a weak prime, and also when the probe is incomplete and no prime was read; it enables the probe by itself. A server without DHE suites passes. With a [baseline](#baseline-comparison) recorded with `--enum-groups`, a weak prime that the baseline did not have is a regression; a prime that grew or shrank, and DHE suites that appeared or disappeared, are notes.
 
 Only the prime the server announces for the suite it selects is seen: a server that holds several primes, or that negotiates a named group when the client offers one (RFC 7919), can use another one for other clients.
+
+#### Key exchange signature
+
+On TLS 1.2 the ServerKeyExchange of an ECDHE or DHE suite is signed with the certificate key, and the server names the signature scheme it used (RFC 5246 section 7.4.3). The probes that read the curves and the Diffie-Hellman prime keep that scheme, so `--enum-groups` also shows how the key exchange is signed, for example `Key Exchange Signature: rsa_pss_rsae_sha256`. The certificate's own signature says nothing about this: a server with a SHA-256 certificate can still sign its key exchange with SHA-1. The JSON result carries the schemes in `key_exchange_signatures`, and the DHE one also in `dh_parameters.signature_scheme`.
+
+The probes offer the client signature algorithms strongest first and SHA-1 last, so a SHA-1 scheme means the server picked it over SHA-256 and the PSS schemes; `rsa_pkcs1_*` instead of `rsa_pss_*` means it does not use PSS for the key exchange or ignores the client's order. TLS 1.0 and 1.1 have no scheme field: their key exchange signature is always MD5 and SHA-1 combined, which `legacy-tls` already covers.
+
+`--fail-on weak-kx-signature` fails the run (exit 3, check `weak-kx-signature`) when a TLS 1.2 key exchange is signed with an MD5 or SHA-1 scheme, and enables the probes by itself. A server without ECDHE or DHE suites passes. The policy presets do not use this check.
 
 #### Requiring post-quantum key exchange
 

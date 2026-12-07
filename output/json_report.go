@@ -40,6 +40,7 @@ type JSONScanResult struct {
 	KeyExchangeGroupPreference  string                 `json:"key_exchange_group_preference,omitempty"`
 	DHParameters                *JSONDHParameters      `json:"dh_parameters,omitempty"`
 	DHParametersIncomplete      bool                   `json:"dh_parameters_incomplete,omitempty"`
+	KeyExchangeSignatures       []string               `json:"key_exchange_signatures,omitempty"`
 	ALPNProtocol                string                 `json:"alpn_protocol,omitempty"`
 	VersionEvidence             string                 `json:"version_evidence,omitempty"`
 	CipherDiscovery             string                 `json:"cipher_discovery"`
@@ -80,8 +81,10 @@ type JSONDHParameters struct {
 	// PrimeSHA256 is the hex SHA-256 of the prime, to compare primes between
 	// servers.
 	PrimeSHA256 string `json:"prime_sha256,omitempty"`
-	CipherSuite string `json:"cipher_suite,omitempty"`
-	Evidence    string `json:"evidence,omitempty"`
+	// SignatureScheme is the scheme of the TLS 1.2 DHE ServerKeyExchange.
+	SignatureScheme string `json:"signature_scheme,omitempty"`
+	CipherSuite     string `json:"cipher_suite,omitempty"`
+	Evidence        string `json:"evidence,omitempty"`
 }
 
 type JSONProbeResult struct {
@@ -162,6 +165,7 @@ func NewJSONReport(host, port, serverName, scannerVersion string, generatedAt ti
 			KeyExchangeGroupPreference:  r.KeyExchangeGroupPreference,
 			DHParameters:                buildJSONDHParameters(r.DHParameters),
 			DHParametersIncomplete:      r.DHParametersIncomplete,
+			KeyExchangeSignatures:       r.KeyExchangeSignatures,
 			Warnings:                    r.Warnings,
 			VersionEvidence:             r.VersionEvidence,
 			CertValidationStatus:        r.CertValidationStatus,
@@ -193,7 +197,7 @@ func buildJSONDHParameters(parameters *scan.DHParametersResult) *JSONDHParameter
 	if parameters == nil {
 		return nil
 	}
-	return &JSONDHParameters{Bits: parameters.Bits, Weak: parameters.Weak, Group: parameters.Group, PrimeSHA256: parameters.PrimeSHA256, CipherSuite: parameters.CipherSuite, Evidence: parameters.Evidence}
+	return &JSONDHParameters{Bits: parameters.Bits, Weak: parameters.Weak, Group: parameters.Group, PrimeSHA256: parameters.PrimeSHA256, SignatureScheme: parameters.SignatureScheme, CipherSuite: parameters.CipherSuite, Evidence: parameters.Evidence}
 }
 
 func buildJSONKeyExchangeGroups(groups []scan.KeyExchangeGroupResult) []JSONKeyExchangeGroup {
