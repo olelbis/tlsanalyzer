@@ -171,12 +171,33 @@ func selectTLS12Curve(ctx context.Context, opts Options, curves []uint16) Result
 // returns the finished result, with Status set.
 type keyExchangeParser func(body []byte, result Result) Result
 
+// readKeyExchangeSignature records the signature scheme that follows the
+// parameters of a TLS 1.2 ServerKeyExchange (RFC 5246 section 7.4.3). TLS 1.0
+// and 1.1 have no scheme field, and a missing or short field leaves the result
+// unchanged: the parameters were read either way.
+func readKeyExchangeSignature(afterParams []byte, version uint16, result Result) Result {
+	if version != tls.VersionTLS12 || len(afterParams) < 4 {
+		return result
+	}
+	scheme := binary.BigEndian.Uint16(afterParams[:2])
+	if scheme>>8 == 0 || scheme&0xff == 0 {
+		return result // "none" or "anonymous": no usable scheme
+	}
+	result.KeyExchangeSignature = scheme
+	result.KeyExchangeSignatureName = SignatureSchemeName(scheme)
+	return result
+}
+
 // parseNamedCurve reads the ECDHE ServerKeyExchange parameters: curve_type
-// named_curve (3) followed by the curve ID (RFC 8422 section 5.4).
+// named_curve (3) followed by the curve ID (RFC 8422 section 5.4), then the
+// public point and, on TLS 1.2, the signature scheme.
 func parseNamedCurve(body []byte, result Result) Result {
 	if len(body) < 3 || body[0] != 3 {
 		result.Status = StatusInconclusive
 		return withError(result, ErrorCodeServerKeyExchangeMalformed, "ServerKeyExchange does not name a curve")
+	}
+	if len(body) >= 4 && len(body) >= 4+int(body[3]) {
+		result = readKeyExchangeSignature(body[4+int(body[3]):], tls.VersionTLS12, result)
 	}
 	result.SelectedGroup = binary.BigEndian.Uint16(body[1:3])
 	result.SelectedGroupName = keyShareGroupName(result.SelectedGroup)

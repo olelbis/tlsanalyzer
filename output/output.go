@@ -161,13 +161,16 @@ func appendCipherProbeResultsMarkdown(sb *strings.Builder, result scan.TLSScanRe
 func writeMarkdownKeyExchangeGroups(sb *strings.Builder, results []scan.TLSScanResult) {
 	header := false
 	for _, r := range results {
-		if r.Supported && (r.DHParameters != nil || r.DHParametersIncomplete) {
+		if r.Supported && (r.DHParameters != nil || r.DHParametersIncomplete || len(r.KeyExchangeSignatures) > 0) {
 			if !header {
 				writeMarkdownKeyExchangeHeader(sb)
 				header = true
 			}
 			if r.DHParameters != nil {
 				sb.WriteString(fmt.Sprintf("- **%s Diffie-Hellman**: %s\n", r.Version, scan.FormatDHParameters(r.DHParameters)))
+			}
+			if len(r.KeyExchangeSignatures) > 0 {
+				sb.WriteString(fmt.Sprintf("- **%s Key Exchange Signature**: %s\n", r.Version, strings.Join(r.KeyExchangeSignatures, ", ")))
 			}
 			if r.DHParametersIncomplete {
 				sb.WriteString(fmt.Sprintf("- **%s Diffie-Hellman**: evidence incomplete: the server may offer DHE suites that were not measured\n", r.Version))
@@ -538,6 +541,9 @@ func PrintTLSPosture(w io.Writer, result scan.TLSScanResult) {
 	}
 	if result.DHParameters != nil {
 		fmt.Fprintf(w, "   Diffie-Hellman Parameters: %s\n", scan.FormatDHParameters(result.DHParameters))
+	}
+	if len(result.KeyExchangeSignatures) > 0 {
+		fmt.Fprintf(w, "   Key Exchange Signature: %s\n", strings.Join(result.KeyExchangeSignatures, ", "))
 	}
 	if result.DHParametersIncomplete {
 		fmt.Fprintln(w, "   ⚠️  Diffie-Hellman evidence is incomplete: the server may offer DHE suites that were not measured")

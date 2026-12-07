@@ -586,6 +586,34 @@ func TestEvaluateWeakCurve(t *testing.T) {
 	}
 }
 
+func TestEvaluateWeakKXSignature(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	config := Config{FailOn: []string{CheckWeakKXSignature}}
+	if err := ValidateConfig(config); err != nil {
+		t.Fatalf("ValidateConfig() error = %v", err)
+	}
+	if !RequiresGroupProbe(config) {
+		t.Fatal("weak-kx-signature needs the group probe")
+	}
+	tls12 := func(schemes ...string) scan.TLSScanResult {
+		return scan.TLSScanResult{Version: "TLS 1.2", VersionID: tls.VersionTLS12, Supported: true, KeyExchangeSignatures: schemes}
+	}
+	got := Evaluate([]scan.TLSScanResult{tls12("rsa_pss_rsae_sha256", "rsa_pkcs1_sha1")}, config, now)
+	if got.Passed || len(got.Failures) != 1 || got.Failures[0].Check != CheckWeakKXSignature || !strings.Contains(got.Failures[0].Message, "rsa_pkcs1_sha1") || strings.Contains(got.Failures[0].Message, "pss") {
+		t.Fatalf("result = %+v, want one failure naming only the SHA-1 scheme", got)
+	}
+	for _, ok := range [][]string{{"rsa_pss_rsae_sha256"}, {"ecdsa_secp256r1_sha256", "rsa_pkcs1_sha256"}, nil} {
+		if got := Evaluate([]scan.TLSScanResult{tls12(ok...)}, config, now); !got.Passed {
+			t.Fatalf("schemes %v failed: %+v", ok, got)
+		}
+	}
+	// Only TLS 1.2 has a signature scheme to judge.
+	old := scan.TLSScanResult{Version: "TLS 1.1", VersionID: tls.VersionTLS11, Supported: true, KeyExchangeSignatures: []string{"rsa_pkcs1_sha1"}}
+	if got := Evaluate([]scan.TLSScanResult{old}, config, now); !got.Passed {
+		t.Fatalf("TLS 1.1 is not judged by weak-kx-signature: %+v", got)
+	}
+}
+
 func TestEvaluateWeakDH(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	config := Config{FailOn: []string{CheckWeakDH}}

@@ -6,6 +6,7 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ### Added
 
+- `--enum-groups` reads the signature scheme a TLS 1.2 server uses to sign its ECDHE and DHE ServerKeyExchange, for example `rsa_pss_rsae_sha256` or `rsa_pkcs1_sha1`. The posture output and the Markdown report show it, the JSON result gains `key_exchange_signatures` and `dh_parameters.signature_scheme`, and the CBOM lists the schemes as signature algorithms of the protocol. `--fail-on weak-kx-signature` fails the run when the key exchange is signed with MD5 or SHA-1. The policy presets do not use the check.
 - `--enum-groups` recognises the finite-field Diffie-Hellman prime of a TLS 1.0 to 1.2 server by value: the RFC 7919 groups (`ffdhe2048` to `ffdhe8192`), the RFC 3526 MODP groups (1536 to 8192 bits) and the RFC 2409 Oakley groups 1 and 2. The console result names the group, the `weak-dh` failure names it, and `dh_parameters` in the JSON report gains `group` (omitted for any other prime) and `prime_sha256`, the fingerprint of the prime, to compare primes between servers. A recognised group is one asset in the CBOM. The primes are not embedded: they are matched by SHA-256, and a test recomputes each one from the formula of its RFC and checks that it is a safe prime with that hash. See `docs/user-manual.md`.
 
 ## v0.43.0 - 2026-11-30

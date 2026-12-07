@@ -180,6 +180,7 @@ func Run(opts Options, hooks Hooks) (Result, error) {
 			result.KeyExchangeGroups = groups.Groups
 			result.KeyExchangeGroupsIncomplete = groups.Incomplete
 			result.KeyExchangeGroupPreference = groups.Preference
+			result.KeyExchangeSignatures = groups.KeyExchangeSignatures
 			result.HandshakeAttempts += groups.Connections
 			result.Warnings = append(result.Warnings, groups.Warnings...)
 		}
@@ -188,6 +189,9 @@ func Run(opts Options, hooks Hooks) (Result, error) {
 			dh := scan.ProbeDHParameters(scanOptions, version)
 			result.DHParameters = dh.Parameters
 			result.DHParametersIncomplete = dh.Incomplete
+			if dh.Parameters != nil && dh.Parameters.SignatureScheme != "" {
+				result.KeyExchangeSignatures = scan.AppendSignatureScheme(result.KeyExchangeSignatures, dh.Parameters.SignatureScheme)
+			}
 			result.HandshakeAttempts += dh.Connections
 			result.Warnings = append(result.Warnings, dh.Warnings...)
 		}

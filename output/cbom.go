@@ -377,6 +377,9 @@ func (b *cbomBuilder) addProtocol(label string, targetProps []cbomProperty, resu
 	if len(result.KeyExchangeGroups) == 0 && result.KeyExchangeGroup != "" {
 		algRefs = append(algRefs, b.addAlgorithm(groupAlgorithm(result.KeyExchangeGroup, strings.Contains(strings.ToUpper(result.KeyExchangeGroup), "MLKEM"))))
 	}
+	for _, scheme := range result.KeyExchangeSignatures {
+		algRefs = append(algRefs, b.addAlgorithm(algSpec{name: scheme, primitive: "signature"}))
+	}
 	if result.DHParameters != nil && result.DHParameters.Bits > 0 {
 		bits := fmt.Sprint(result.DHParameters.Bits)
 		name := "DH-" + bits

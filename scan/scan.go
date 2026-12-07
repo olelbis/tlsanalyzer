@@ -37,8 +37,12 @@ type TLSScanResult struct {
 	// DHE cipher suites on this TLS 1.0-1.2 version. It is only filled when
 	// group enumeration was requested and the server offers a DHE suite;
 	// DHParametersIncomplete reports that the probe could not tell.
-	DHParameters              *DHParametersResult
-	DHParametersIncomplete    bool
+	DHParameters           *DHParametersResult
+	DHParametersIncomplete bool
+	// KeyExchangeSignatures names, once each, the signature schemes a TLS 1.2
+	// server used to sign the ServerKeyExchanges of the ECDHE curve and DHE
+	// probes. It needs group enumeration and is empty for other versions.
+	KeyExchangeSignatures     []string
 	ALPNProtocol              string
 	CipherDiscovery           string
 	NegotiatedCipherSuite     string

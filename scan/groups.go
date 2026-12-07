@@ -65,10 +65,13 @@ type GroupProbeResult struct {
 	// Incomplete reports that the enumeration could not classify every
 	// group, or contradicted the version handshake, so a group missing from
 	// Groups is not proven unsupported.
-	Incomplete     bool
-	Warnings       []string
-	Connections    int
-	DurationMillis int64
+	Incomplete bool
+	// KeyExchangeSignatures names the signature schemes the server used to
+	// sign its TLS 1.2 ECDHE ServerKeyExchanges.
+	KeyExchangeSignatures []string
+	Warnings              []string
+	Connections           int
+	DurationMillis        int64
 }
 
 // HasPostQuantum reports whether any enumerated group includes a post-quantum
@@ -150,6 +153,9 @@ type groupEnumerationKind struct {
 // negotiated.
 func (r *GroupProbeResult) absorbEnumeration(enumeration tlsprobe.GroupEnumeration, err error, kind groupEnumerationKind, negotiatedGroup string) {
 	r.Connections += enumeration.Connections
+	for _, scheme := range enumeration.KeyExchangeSignatures {
+		r.KeyExchangeSignatures = appendUnique(r.KeyExchangeSignatures, tlsprobe.SignatureSchemeName(scheme))
+	}
 	for _, group := range enumeration.Supported {
 		entry := KeyExchangeGroupResult{ID: group.ID, Name: group.Name, PostQuantum: group.PostQuantum, Evidence: kind.evidence}
 		if curve, ok := tlsprobe.LookupECDHECurve(group.ID); ok && kind.curves {
@@ -391,4 +397,20 @@ func FormatKeyExchangeGroups(groups []KeyExchangeGroupResult) string {
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// AppendSignatureScheme adds a signature scheme name to list unless it is
+// already there.
+func AppendSignatureScheme(list []string, name string) []string {
+	return appendUnique(list, name)
+}
+
+// appendUnique appends value unless list already holds it.
+func appendUnique(list []string, value string) []string {
+	for _, existing := range list {
+		if existing == value {
+			return list
+		}
+	}
+	return append(list, value)
 }

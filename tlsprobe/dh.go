@@ -50,7 +50,14 @@ func SelectDHParameters(ctx context.Context, opts Options, version uint16) Resul
 			ErrorCodeBuildClientHelloFailed, fmt.Sprintf("DH parameters are read on TLS 1.0 to 1.2, not %s", legacyVersionName(version)))
 	}
 	suites := DHECipherSuites(version)
-	return probeServerKeyExchange(ctx, opts, version, suites, normalizedKeyShareGroups(opts), parseDHParameters)
+	parse := func(body []byte, result Result) Result {
+		result = parseDHParameters(body, result)
+		if result.Status == StatusSupported {
+			result = readKeyExchangeSignature(dhParamsEnd(body), version, result)
+		}
+		return result
+	}
+	return probeServerKeyExchange(ctx, opts, version, suites, normalizedKeyShareGroups(opts), parse)
 }
 
 // parseDHParameters reads the DHE ServerKeyExchange: dh_p, dh_g and dh_Ys,
@@ -102,4 +109,15 @@ func primeBits(value []byte) int {
 		bits++
 	}
 	return bits
+}
+
+// dhParamsEnd returns what follows dh_p, dh_g and dh_Ys in a DHE
+// ServerKeyExchange that parseDHParameters accepted.
+func dhParamsEnd(body []byte) []byte {
+	rest := body
+	for i := 0; i < 3; i++ {
+		size := int(binary.BigEndian.Uint16(rest))
+		rest = rest[2+size:]
+	}
+	return rest
 }

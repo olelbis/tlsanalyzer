@@ -17,7 +17,7 @@ Every asset is a `cryptographic-asset` component. One document covers one scan o
 | Asset type | One component per | What it carries |
 | --- | --- | --- |
 | `protocol` | TLS version the endpoint accepted, per target | `protocolProperties` with `type` `tls`, the version and the cipher suites the scan saw, each with its algorithms and the two-byte registry identifier (for example `0xC0`, `0x2F`). |
-| `algorithm` | distinct algorithm | Key agreement (ECDHE, DHE, a TLS 1.3 group or curve, a Diffie-Hellman prime, named after its group when it is a standard one), key transport, signature, bulk cipher with its mode, hash or MAC, and the signature algorithms of the certificates. Post-quantum and hybrid groups such as `X25519MLKEM768` use the `kem` primitive. AES carries its classical and NIST quantum security level. |
+| `algorithm` | distinct algorithm | Key agreement (ECDHE, DHE, a TLS 1.3 group or curve, a Diffie-Hellman prime, named after its group when it is a standard one, the TLS 1.2 key exchange signature scheme), key transport, signature, bulk cipher with its mode, hash or MAC, and the signature algorithms of the certificates. Post-quantum and hybrid groups such as `X25519MLKEM768` use the `kem` primitive. AES carries its classical and NIST quantum security level. |
 | `certificate` | certificate of the chain | Subject, issuer, validity dates, the signature algorithm and public key it refers to, and its SHA-256 fingerprint as a property. |
 | `related-crypto-material` | certificate public key | A `public-key` of the size the certificate declares, with its algorithm. |
 

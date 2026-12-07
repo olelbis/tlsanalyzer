@@ -13,9 +13,10 @@ import (
 func TestJSONReportDHParameters(t *testing.T) {
 	at := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	results := []scan.TLSScanResult{
-		{Version: "TLS 1.2", VersionID: 0x0303, Supported: true, Status: "supported", DHParameters: &scan.DHParametersResult{
+		{Version: "TLS 1.2", VersionID: 0x0303, Supported: true, Status: "supported", KeyExchangeSignatures: []string{"rsa_pss_rsae_sha256", "rsa_pkcs1_sha1"}, DHParameters: &scan.DHParametersResult{
 			Bits: 1024, Weak: true, CipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA", Evidence: scan.DHEvidenceServerKeyExchange,
-			Group: "RFC 2409 Oakley group 2 (1024-bit MODP)", PrimeSHA256: "3f35a3f5f6c4376a744acad409bb22f8d897f949d2311d885adaa890981b67a0",
+			SignatureScheme: "rsa_pkcs1_sha1",
+			Group:           "RFC 2409 Oakley group 2 (1024-bit MODP)", PrimeSHA256: "3f35a3f5f6c4376a744acad409bb22f8d897f949d2311d885adaa890981b67a0",
 		}},
 		{Version: "TLS 1.1", VersionID: 0x0302, Supported: true, Status: "supported", DHParametersIncomplete: true},
 		{Version: "TLS 1.0", VersionID: 0x0301, Supported: true, Status: "supported"},
@@ -34,6 +35,12 @@ func TestJSONReportDHParameters(t *testing.T) {
 	}
 	if dh.Group != "RFC 2409 Oakley group 2 (1024-bit MODP)" || dh.PrimeSHA256 != "3f35a3f5f6c4376a744acad409bb22f8d897f949d2311d885adaa890981b67a0" {
 		t.Fatalf("dh_parameters group/fingerprint = %q / %q", dh.Group, dh.PrimeSHA256)
+	}
+	if dh.SignatureScheme != "rsa_pkcs1_sha1" || len(decoded.Results[0].KeyExchangeSignatures) != 2 || decoded.Results[0].KeyExchangeSignatures[1] != "rsa_pkcs1_sha1" {
+		t.Fatalf("signature schemes = %q / %v", dh.SignatureScheme, decoded.Results[0].KeyExchangeSignatures)
+	}
+	if strings.Count(string(data), `"key_exchange_signatures"`) != 1 {
+		t.Fatalf("key_exchange_signatures must appear only on the result that has them:\n%s", data)
 	}
 	if decoded.Results[1].DHParameters != nil || !decoded.Results[1].DHParametersIncomplete {
 		t.Fatalf("TLS 1.1 = %+v, want only dh_parameters_incomplete", decoded.Results[1])
@@ -58,8 +65,13 @@ func TestPrintTLSPostureDHParameters(t *testing.T) {
 		t.Fatalf("output = %q", got)
 	}
 	out.Reset()
+	PrintTLSPosture(&out, scan.TLSScanResult{VersionID: 0x0303, KeyExchangeSignatures: []string{"rsa_pss_rsae_sha256", "rsa_pkcs1_sha1"}})
+	if got := out.String(); !strings.Contains(got, "Key Exchange Signature: rsa_pss_rsae_sha256, rsa_pkcs1_sha1") {
+		t.Fatalf("output = %q", got)
+	}
+	out.Reset()
 	PrintTLSPosture(&out, scan.TLSScanResult{VersionID: 0x0303})
-	if got := out.String(); strings.Contains(got, "Diffie-Hellman") {
+	if got := out.String(); strings.Contains(got, "Diffie-Hellman") || strings.Contains(got, "Key Exchange Signature") {
 		t.Fatalf("output mentions Diffie-Hellman without evidence: %q", got)
 	}
 }
