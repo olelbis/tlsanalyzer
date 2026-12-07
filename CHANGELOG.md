@@ -4,6 +4,8 @@ All notable changes to `tlsanalyzer` are documented here.
 
 ## Unreleased
 
+## v0.44.0 - 2026-12-07
+
 ### Added
 
 - `--enum-groups` reads the signature scheme a TLS 1.2 server uses to sign its ECDHE and DHE ServerKeyExchange, for example `rsa_pss_rsae_sha256` or `rsa_pkcs1_sha1`. The posture output and the Markdown report show it, the JSON result gains `key_exchange_signatures` and `dh_parameters.signature_scheme`, and the CBOM lists the schemes as signature algorithms of the protocol. `--fail-on weak-kx-signature` fails the run when the key exchange is signed with MD5 or SHA-1. The policy presets do not use the check.
