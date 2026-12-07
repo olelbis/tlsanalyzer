@@ -36,7 +36,7 @@ Acceptance criteria:
 
 ### Smaller ideas
 
-- Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value.
+- Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value: done for the RFC 7919, RFC 3526 and RFC 2409 groups (unreleased). Still open: the primes that libraries and servers ship without an RFC, such as the 1024-bit default of old Apache releases.
 - Read the ServerKeyExchange signature algorithm.
 - Fleet summary at the end of a batch and in the batch JSON report: done (`v0.43.0`). Still open: a drift view over several saved batch reports, and post-quantum readiness of certificate signatures and chain.
 

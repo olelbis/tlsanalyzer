@@ -34,7 +34,7 @@ External feedback is welcome, especially endpoint compatibility reports, policy 
 - Scans SMTP, IMAP, POP3, FTP (AUTH TLS), PostgreSQL, XMPP and LDAP servers that upgrade to TLS (`--starttls smtp|imap|pop3|ftp|postgres|xmpp|xmpp-server|ldap`), probes included.
 - Enumerates the TLS 1.3 key exchange groups the server accepts, including post-quantum hybrids, with `--enum-groups`, confirms `X25519MLKEM768` with a complete handshake, reports whether the server prefers a post-quantum group over classical ones, and fails CI with `--require-pq` (none offered) or `--require-pq-preferred` (not preferred).
 - Lists the elliptic curves a TLS 1.2 server uses for ECDHE with `--enum-groups`, marks the ones under 224 bits as weak and fails CI on them with `--fail-on weak-curve`.
-- Reads the size of the Diffie-Hellman prime a TLS 1.0 to 1.2 server uses for DHE suites with `--enum-groups`, marks primes under 2048 bits as weak (Logjam) and fails CI on them with `--fail-on weak-dh`.
+- Reads the Diffie-Hellman prime a TLS 1.0 to 1.2 server uses for DHE suites with `--enum-groups`: its size, the standard group it is (RFC 7919, RFC 3526, RFC 2409) when it is one, and a fingerprint to compare primes between hosts. It marks primes under 2048 bits as weak (Logjam) and fails CI on them with `--fail-on weak-dh`.
 - Compares a scan with a report recorded earlier and fails on security regressions with `--baseline`, or compares two saved reports without scanning with `tlsanalyzer compare`.
 - Keeps TLS support separate from certificate validation status.
 - Supports explicit SNI/certificate name overrides for IP and load balancer scans.

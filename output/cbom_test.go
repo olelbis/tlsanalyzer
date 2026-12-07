@@ -325,6 +325,32 @@ func keysOf[V any](m map[string]V) []string {
 	return out
 }
 
+func TestBuildCBOMReportNamesAWellKnownDHGroup(t *testing.T) {
+	results := []scan.TLSScanResult{
+		{Version: "TLS 1.2", Supported: true, NegotiatedCipherSuite: "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256", DHParameters: &scan.DHParametersResult{Bits: 2048, Group: "RFC 7919 ffdhe2048"}},
+		{Version: "TLS 1.1", Supported: true, NegotiatedCipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA", DHParameters: &scan.DHParametersResult{Bits: 2048, Group: "RFC 7919 ffdhe2048"}},
+		{Version: "TLS 1.0", Supported: true, NegotiatedCipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA", DHParameters: &scan.DHParametersResult{Bits: 2048}},
+	}
+	data, err := BuildCBOMReport("example.test", "443", "", "v9.9.9", results, cbomTestTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := decodeCBOM(t, data)
+	validateCBOM(t, doc)
+	var named, unnamed int
+	for _, c := range componentByRefPrefix(doc, "crypto/algorithm/key-agree/") {
+		switch c["name"] {
+		case "RFC 7919 ffdhe2048":
+			named++
+		case "DH-2048":
+			unnamed++
+		}
+	}
+	if named != 1 || unnamed != 1 {
+		t.Fatalf("named/unnamed DH components = %d/%d, want the shared group once and the unnamed prime once", named, unnamed)
+	}
+}
+
 func TestBuildCBOMBatchReportSharesAlgorithmsAndCarriesPolicy(t *testing.T) {
 	results := cbomTestResults(t)
 	reports := []TargetReport{
