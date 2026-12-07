@@ -32,7 +32,9 @@ func DHECipherSuites(version uint16) []uint16 {
 // tls.VersionTLS11 or tls.VersionTLS12) that offers every DHE cipher suite,
 // and reads the finite-field Diffie-Hellman parameters the server announces
 // in its ServerKeyExchange (RFC 5246 section 7.4.3). On StatusSupported,
-// Result.DHPrimeBits is the size of the prime p and Result.CipherSuite the
+// Result.DHPrimeBits is the size of the prime p, Result.DHPrimeSHA256 its
+// fingerprint, Result.DHGroup the name of the well-known group it is (empty for
+// any other prime) and Result.CipherSuite the
 // suite the server chose. A handshake_failure alert means the server offers no
 // DHE suite on that version. The connection is dropped after the
 // ServerKeyExchange, so no key exchange is completed.
@@ -78,6 +80,10 @@ func parseDHParameters(body []byte, result Result) Result {
 		return malformed("implausible parameters")
 	}
 	result.DHPrimeBits = bits
+	result.DHPrimeSHA256 = DHPrimeSHA256(vectors[0])
+	if group, ok := IdentifyDHPrime(vectors[0]); ok {
+		result.DHGroup = group.Name
+	}
 	result.Status = StatusSupported
 	return result
 }

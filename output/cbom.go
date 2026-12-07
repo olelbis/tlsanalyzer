@@ -379,7 +379,11 @@ func (b *cbomBuilder) addProtocol(label string, targetProps []cbomProperty, resu
 	}
 	if result.DHParameters != nil && result.DHParameters.Bits > 0 {
 		bits := fmt.Sprint(result.DHParameters.Bits)
-		algRefs = append(algRefs, b.addAlgorithm(algSpec{name: "DH-" + bits, primitive: "key-agree", paramSet: bits}))
+		name := "DH-" + bits
+		if result.DHParameters.Group != "" {
+			name = result.DHParameters.Group // a shared standard group is one asset
+		}
+		algRefs = append(algRefs, b.addAlgorithm(algSpec{name: name, primitive: "key-agree", paramSet: bits}))
 	}
 
 	props := append([]cbomProperty(nil), targetProps...)

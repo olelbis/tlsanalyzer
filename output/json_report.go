@@ -72,8 +72,14 @@ type JSONKeyExchangeGroup struct {
 // JSONDHParameters is the Diffie-Hellman prime a TLS 1.0-1.2 server announces
 // for its DHE cipher suites.
 type JSONDHParameters struct {
-	Bits        int    `json:"bits"`
-	Weak        bool   `json:"weak"`
+	Bits int  `json:"bits"`
+	Weak bool `json:"weak"`
+	// Group names the well-known group the prime is (RFC 7919, RFC 3526 or
+	// RFC 2409); omitted for any other prime.
+	Group string `json:"group,omitempty"`
+	// PrimeSHA256 is the hex SHA-256 of the prime, to compare primes between
+	// servers.
+	PrimeSHA256 string `json:"prime_sha256,omitempty"`
 	CipherSuite string `json:"cipher_suite,omitempty"`
 	Evidence    string `json:"evidence,omitempty"`
 }
@@ -187,7 +193,7 @@ func buildJSONDHParameters(parameters *scan.DHParametersResult) *JSONDHParameter
 	if parameters == nil {
 		return nil
 	}
-	return &JSONDHParameters{Bits: parameters.Bits, Weak: parameters.Weak, CipherSuite: parameters.CipherSuite, Evidence: parameters.Evidence}
+	return &JSONDHParameters{Bits: parameters.Bits, Weak: parameters.Weak, Group: parameters.Group, PrimeSHA256: parameters.PrimeSHA256, CipherSuite: parameters.CipherSuite, Evidence: parameters.Evidence}
 }
 
 func buildJSONKeyExchangeGroups(groups []scan.KeyExchangeGroupResult) []JSONKeyExchangeGroup {

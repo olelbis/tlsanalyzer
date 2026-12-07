@@ -606,6 +606,12 @@ func TestEvaluateWeakDH(t *testing.T) {
 	if got.Passed || len(got.Failures) != 1 || got.Failures[0].Check != CheckWeakDH || !strings.Contains(got.Failures[0].Message, "1024-bit Diffie-Hellman prime for TLS_DHE_RSA_WITH_AES_128_CBC_SHA") {
 		t.Fatalf("result = %+v, want a weak-dh failure naming the prime and the suite", got)
 	}
+	// A well-known group is named in the failure.
+	named := &scan.DHParametersResult{Bits: 1024, Weak: true, Group: "RFC 2409 Oakley group 2 (1024-bit MODP)", CipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA"}
+	gotNamed := Evaluate([]scan.TLSScanResult{result("TLS 1.2", tls.VersionTLS12, true, named, false)}, config, now)
+	if gotNamed.Passed || len(gotNamed.Failures) != 1 || !strings.Contains(gotNamed.Failures[0].Message, "1024-bit RFC 2409 Oakley group 2 (1024-bit MODP) Diffie-Hellman prime for TLS_DHE_RSA_WITH_AES_128_CBC_SHA") {
+		t.Fatalf("result = %+v, want the failure to name the Oakley group", gotNamed)
+	}
 	// TLS 1.0 and 1.1 are judged as well.
 	if got := Evaluate([]scan.TLSScanResult{result("TLS 1.0", tls.VersionTLS10, true, weak, false)}, config, now); got.Passed {
 		t.Fatal("a weak prime on TLS 1.0 passed")

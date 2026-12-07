@@ -106,7 +106,11 @@ type Result struct {
 	SelectedGroupName  string
 	// DHPrimeBits is the size of the Diffie-Hellman prime a TLS 1.0-1.2
 	// server announced in its ServerKeyExchange, set by SelectDHParameters.
-	DHPrimeBits              int
+	DHPrimeBits int
+	// DHPrimeSHA256 is the hex SHA-256 of that prime, and DHGroup the name of
+	// the well-known group it is, empty for any other prime.
+	DHPrimeSHA256            string
+	DHGroup                  string
 	HelloRetryRequest        bool
 	HelloRetryRequestRetried bool
 	ErrorCode                ErrorCode

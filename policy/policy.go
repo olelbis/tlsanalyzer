@@ -518,10 +518,14 @@ func weakDHFailures(r scan.TLSScanResult, minBits int) []Failure {
 		return nil
 	}
 	if r.DHParameters != nil && (r.DHParameters.Weak || r.DHParameters.Bits < minBits) {
+		prime := fmt.Sprintf("%d-bit", r.DHParameters.Bits)
+		if r.DHParameters.Group != "" {
+			prime += " " + r.DHParameters.Group
+		}
 		return []Failure{{
 			Check:   CheckWeakDH,
 			Version: r.Version,
-			Message: fmt.Sprintf("%s uses a %d-bit Diffie-Hellman prime for %s; at least %d bits are required", r.Version, r.DHParameters.Bits, r.DHParameters.CipherSuite, minBits),
+			Message: fmt.Sprintf("%s uses a %s Diffie-Hellman prime for %s; at least %d bits are required", r.Version, prime, r.DHParameters.CipherSuite, minBits),
 		}}
 	}
 	if r.DHParameters == nil && r.DHParametersIncomplete {

@@ -136,4 +136,8 @@ func TestFormatDHParameters(t *testing.T) {
 	if got := FormatDHParameters(&DHParametersResult{Bits: 1024, Weak: true}); got != "1024-bit prime (weak, below 2048 bits)" {
 		t.Errorf("FormatDHParameters() = %q", got)
 	}
+	named := &DHParametersResult{Bits: 1024, Weak: true, Group: "RFC 2409 Oakley group 2 (1024-bit MODP)", CipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA"}
+	if got := FormatDHParameters(named); got != "1024-bit prime (RFC 2409 Oakley group 2 (1024-bit MODP)) (weak, below 2048 bits) with TLS_DHE_RSA_WITH_AES_128_CBC_SHA" {
+		t.Errorf("FormatDHParameters() = %q", got)
+	}
 }

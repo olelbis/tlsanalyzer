@@ -34,6 +34,14 @@ type DHParametersResult struct {
 	Bits int
 	// Weak reports that Bits is below WeakDHBits.
 	Weak bool
+	// Group names the well-known group the prime is (an RFC 7919, RFC 3526 or
+	// RFC 2409 group). It is empty for any other prime, which says nothing
+	// about its strength.
+	Group string
+	// PrimeSHA256 is the hex SHA-256 of the prime. Servers that announce the
+	// same prime have the same value, so a prime shared by several hosts shows
+	// even when it is not a known group.
+	PrimeSHA256 string
 	// CipherSuite is the DHE suite the server selected for the probe.
 	CipherSuite string
 	// Evidence is DHEvidenceServerKeyExchange.
@@ -85,6 +93,8 @@ func ProbeDHParameters(opts Options, version uint16) DHProbeResult {
 			result.Parameters = &DHParametersResult{
 				Bits:        answer.DHPrimeBits,
 				Weak:        answer.DHPrimeBits < WeakDHBits,
+				Group:       answer.DHGroup,
+				PrimeSHA256: answer.DHPrimeSHA256,
 				CipherSuite: answer.Name,
 				Evidence:    DHEvidenceServerKeyExchange,
 			}
@@ -144,6 +154,9 @@ func FormatDHParameters(parameters *DHParametersResult) string {
 		return ""
 	}
 	text := fmt.Sprintf("%d-bit prime", parameters.Bits)
+	if parameters.Group != "" {
+		text += fmt.Sprintf(" (%s)", parameters.Group)
+	}
 	if parameters.Weak {
 		text += fmt.Sprintf(" (weak, below %d bits)", WeakDHBits)
 	}

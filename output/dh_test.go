@@ -15,6 +15,7 @@ func TestJSONReportDHParameters(t *testing.T) {
 	results := []scan.TLSScanResult{
 		{Version: "TLS 1.2", VersionID: 0x0303, Supported: true, Status: "supported", DHParameters: &scan.DHParametersResult{
 			Bits: 1024, Weak: true, CipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA", Evidence: scan.DHEvidenceServerKeyExchange,
+			Group: "RFC 2409 Oakley group 2 (1024-bit MODP)", PrimeSHA256: "3f35a3f5f6c4376a744acad409bb22f8d897f949d2311d885adaa890981b67a0",
 		}},
 		{Version: "TLS 1.1", VersionID: 0x0302, Supported: true, Status: "supported", DHParametersIncomplete: true},
 		{Version: "TLS 1.0", VersionID: 0x0301, Supported: true, Status: "supported"},
@@ -30,6 +31,9 @@ func TestJSONReportDHParameters(t *testing.T) {
 	dh := decoded.Results[0].DHParameters
 	if dh == nil || dh.Bits != 1024 || !dh.Weak || dh.CipherSuite != "TLS_DHE_RSA_WITH_AES_128_CBC_SHA" || dh.Evidence != "server-key-exchange" {
 		t.Fatalf("dh_parameters = %+v", dh)
+	}
+	if dh.Group != "RFC 2409 Oakley group 2 (1024-bit MODP)" || dh.PrimeSHA256 != "3f35a3f5f6c4376a744acad409bb22f8d897f949d2311d885adaa890981b67a0" {
+		t.Fatalf("dh_parameters group/fingerprint = %q / %q", dh.Group, dh.PrimeSHA256)
 	}
 	if decoded.Results[1].DHParameters != nil || !decoded.Results[1].DHParametersIncomplete {
 		t.Fatalf("TLS 1.1 = %+v, want only dh_parameters_incomplete", decoded.Results[1])
