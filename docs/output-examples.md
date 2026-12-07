@@ -107,7 +107,7 @@ JSON output is the best format for automation:
 ```json
 {
   "schema_version": "1.1",
-  "scanner_version": "v0.43.0",
+  "scanner_version": "v0.44.0",
   "host": "example.com",
   "port": "443",
   "results": [

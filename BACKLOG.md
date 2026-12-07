@@ -2,7 +2,7 @@
 
 This backlog is ordered by implementation priority. The goal is to keep `tlsanalyzer` small and dependency-free while improving correctness, testability and release quality.
 
-## Current Focus - v0.43.x Differentiation from Other TLS Scanners
+## Current Focus - v0.44.x Differentiation from Other TLS Scanners
 
 The feature backlog from P1 through P31.1 is complete and feature work has resumed. Done since `v0.31.x`: raw probing of TLS 1.0 to 1.2 versions and cipher suites (`v0.32.0`), baseline comparison with `--baseline` and TLS 1.3 key exchange group and post-quantum enumeration with `--enum-groups` and `--require-pq` (`v0.33.0`), the `mozilla-modern` and `mozilla-intermediate` policy presets (`v0.34.0`), and STARTTLS for SMTP, IMAP and POP3 with `--starttls` (`v0.35.0`), and handshake confirmation of `X25519MLKEM768`, server group preference and `--require-pq-preferred` (`v0.36.0`), and TLS 1.2 ECDHE curve enumeration with `--enum-groups` and `--fail-on weak-curve` (`v0.37.0`), a `starttls` field in the JSON report, the `compare` subcommand for saved reports, and STARTTLS for FTP and PostgreSQL (`v0.38.0`).
 
@@ -10,7 +10,7 @@ The size of the Diffie-Hellman prime of DHE suites, with `--enum-groups` and `--
 
 STARTTLS for XMPP, XMPP server-to-server and LDAP (`v0.40.0`), and the `nist-sp800-52r2`, `anssi-tls` and `bsi-tr-02102-2` policy presets (`v0.41.0`).
 
-A CycloneDX 1.6 cryptographic bill of materials with `--cbom` (`v0.42.0`), and a fleet summary at the end of a batch and in the batch JSON report (`v0.43.0`).
+A CycloneDX 1.6 cryptographic bill of materials with `--cbom` (`v0.42.0`), and a fleet summary at the end of a batch and in the batch JSON report (`v0.43.0`), and well-known Diffie-Hellman groups recognised by value with the TLS 1.2 key exchange signature scheme (`v0.44.0`).
 
 ## Next - Differentiation Candidates
 
@@ -36,8 +36,8 @@ Acceptance criteria:
 
 ### Smaller ideas
 
-- Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value: done for the RFC 7919, RFC 3526 and RFC 2409 groups (unreleased). Still open: the primes that libraries and servers ship without an RFC, such as the 1024-bit default of old Apache releases.
-- Read the ServerKeyExchange signature algorithm: done (unreleased), with `--fail-on weak-kx-signature`. Still open: whether the regulatory presets should judge it (BSI already rejects PKCS#1 v1.5 certificate signatures).
+- Recognise well-known shared Diffie-Hellman primes (the Logjam primes) by value: done for the RFC 7919, RFC 3526 and RFC 2409 groups (`v0.44.0`). Still open: the primes that libraries and servers ship without an RFC, such as the 1024-bit default of old Apache releases.
+- Read the ServerKeyExchange signature algorithm: done (`v0.44.0`), with `--fail-on weak-kx-signature`. Still open: whether the regulatory presets should judge it (BSI already rejects PKCS#1 v1.5 certificate signatures).
 - Fleet summary at the end of a batch and in the batch JSON report: done (`v0.43.0`). Still open: a drift view over several saved batch reports, and post-quantum readiness of certificate signatures and chain.
 
 Feedback intake is prepared with issue templates and documentation for endpoint compatibility reports, policy feedback, JSON automation issues and release-verification problems.
